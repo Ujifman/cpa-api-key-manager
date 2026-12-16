@@ -1,0 +1,14 @@
+*
+!Dockerfile
+!go.mod
+!go.sum
+!*.go
+!ui.html
+!install.sh
+!README.md
+!LICENSE
+!ABI-LICENSE
+!smoke.sh
+!package_release.py
+!SECURITY.md
+!CONTRIBUTING.md

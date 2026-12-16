@@ -1,21 +1,25 @@
 #!/bin/bash
 set -euo pipefail
-unset CPA_KEY_GUARD_KEEPER_URL
-lib=$(realpath dist/cpa-api-key-manager.so)
-export KEY_GUARD_CONFIG=config.yaml CPA_KEY_GUARD_DATA="custom data"
+unset CPA_API_KEY_MANAGER_KEEPER_URL
+lib=$(realpath "${PLUGIN_LIB:-dist/cpa-api-key-manager.so}")
+arch=$(go env GOARCH)
+export CPA_API_KEY_MANAGER_CONFIG=config.yaml CPA_API_KEY_MANAGER_DATA_DIR="custom data"
 dir=$(mktemp -d)
 cd "$dir"
-mkdir -p plugins/linux/amd64
-cp "$lib" plugins/linux/amd64/cpa-api-key-manager.so
-cat >config.yaml <<'EOF'
+mkdir -p "plugins/linux/$arch"
+cp "$lib" "plugins/linux/$arch"/cpa-api-key-manager.so
+management_key=$(cat /proc/sys/kernel/random/uuid)
+client_key=$(cat /proc/sys/kernel/random/uuid)
+cat >config.yaml <<EOF
 config-version: 8
 server:
+  host: "127.0.0.1"
   port: 8317
 management:
-  secret-key: test-management
+  secret-key: $management_key
   disable-control-panel: true
 access:
-  api-keys: [test-client-one, test-client-two]
+  api-keys: [$client_key, test-client-two]
 plugins:
   enabled: true
   dir: plugins
@@ -25,7 +29,7 @@ plugins:
 EOF
 base=http://127.0.0.1:8317
 url=$base/v0/management/plugins/cpa-api-key-manager/keys
-api(){ curl -fsS -H 'Authorization: Bearer test-management' "$@" "$url"; }
+api(){ curl -fsS -H "Authorization: Bearer $management_key" "$@" "$url"; }
 start(){
  "${CPA_BIN:-/go/cpa}" -config config.yaml -local-model >log 2>&1 &
  pid=$!
@@ -40,16 +44,21 @@ check(){
 }
 start
 curl -fsS "$base/v0/resource/plugins/cpa-api-key-manager/ui" -o ui.html
-grep -q '<h2>Подключение к CPA</h2>' ui.html
-grep -q '<h1>Клиентские ключи</h1>' ui.html
-grep -q 'Создать ключ' ui.html
-management(){ curl -fsS -H 'Authorization: Bearer test-management' -H 'Content-Type: application/json' "$@"; }
+grep -q '<h2 data-i18n="connect">' ui.html
+grep -q '<h1 data-i18n="keys">' ui.html
+grep -q 'data-i18n="create"' ui.html
+management(){ curl -fsS -H "Authorization: Bearer $management_key" -H 'Content-Type: application/json' "$@"; }
 management "$base/v0/management/plugins" -o plugins.json
-if grep -q '<html lang="ru" data-keeper' ui.html; then exit 1; fi
+if grep -q '<html lang="en" data-keeper' ui.html; then exit 1; fi
 management "${url%/keys}/keeper" | grep -q '"enabled":false'
+if [[ -n "${RELEASE_VERSION:-}" ]]; then
+ python3 -c 'import json, sys
+plugins = json.load(open("plugins.json"))
+assert any(p["id"] == "cpa-api-key-manager" and p["metadata"]["version"] == sys.argv[1] for p in plugins["plugins"]), plugins.keys()' "$RELEASE_VERSION"
+fi
 grep -q 'data:image/svg+xml;base64,' plugins.json
-check 401 'X-Api-Key: test-client-one' /v0/management/plugins/cpa-api-key-manager/keys
-check 200 'Authorization: Bearer test-client-one' /v1/models
+check 401 "X-Api-Key: $client_key" /v0/management/plugins/cpa-api-key-manager/keys
+check 200 "Authorization: Bearer $client_key" /v1/models
 keys=$base/v0/management/api-keys
 added=$(printf test-client-three | sha256sum | cut -d' ' -f1)
 for i in 1 2; do
@@ -63,28 +72,28 @@ if grep -q 'test-client-three' masked.json; then exit 1; fi
 management -X DELETE "$keys?index=2"
 check 401 'Authorization: Bearer test-client-three' /v1/models
 check 200 'Authorization: Bearer test-client-two' /v1/models
-id=$(printf test-client-one | sha256sum | cut -d' ' -f1)
+id=$(printf '%s' "$client_key" | sha256sum | cut -d' ' -f1)
 api | grep -q "$id"
 update(){ api -X PUT -H 'Content-Type: application/json' --data "{\"id\":\"$id\",$1}"; }
 update '"disabled":true'
 update '"label":"Команда"'
-test -s "$CPA_KEY_GUARD_DATA/state.json"
-test ! -e plugins/data/key-guard/state.json
-check 403 'Authorization: Bearer test-client-one' /v1/models
-check 403 'X-Goog-Api-Key: test-client-one' /v1beta/models
-check 403 'X-Api-Key: test-client-one' /v1/models
-check 403 '' '/v1/models?key=test-client-one'
-check 403 '' '/v1/models?auth_token=test-client-one'
+test -s "$CPA_API_KEY_MANAGER_DATA_DIR/state.json"
+test ! -e plugins/data/api-key-manager/state.json
+check 403 "Authorization: Bearer $client_key" /v1/models
+check 403 "X-Goog-Api-Key: $client_key" /v1beta/models
+check 403 "X-Api-Key: $client_key" /v1/models
+check 403 '' "/v1/models?key=$client_key"
+check 403 '' "/v1/models?auth_token=$client_key"
 check 200 'X-Api-Key: test-client-two' /v1/models
 kill "$pid";wait "$pid" || true
 start
 api | grep -q 'Команда'
-check 403 'Authorization: Bearer test-client-one' /v1/models
+check 403 "Authorization: Bearer $client_key" /v1/models
 update '"disabled":false'
-check 200 'Authorization: Bearer test-client-one' /v1/models
-code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'Authorization: Bearer test-client-one' -d '{}' "$base/v1/chat/completions")
+check 200 "Authorization: Bearer $client_key" /v1/models
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $client_key" -d '{}' "$base/v1/chat/completions")
 test "$code" != 403
 update '"disabled":true'
-code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'Authorization: Bearer test-client-one' -d '{}' "$base/v1/chat/completions")
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $client_key" -d '{}' "$base/v1/chat/completions")
 test "$code" = 403
 echo PASS

@@ -13,13 +13,11 @@ const key = "client-secret-012345"
 func TestDataDirectory(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Cleanup(pluginShutdown)
-	for _, tc := range []struct{ current, legacy, want string }{
-		{"", "", "plugins/data/key-guard"},
-		{"", "old", "old"},
-		{"new", "old", "new"},
+	for _, tc := range []struct{ current, want string }{
+		{"", "plugins/data/api-key-manager"},
+		{"custom data", "custom data"},
 	} {
-		t.Setenv("CPA_KEY_GUARD_DATA", tc.current)
-		t.Setenv("KEY_GUARD_DATA_DIR", tc.legacy)
+		t.Setenv("CPA_API_KEY_MANAGER_DATA_DIR", tc.current)
 		pluginShutdown()
 		if _, err := pluginCall("plugin.register", nil); err != nil {
 			t.Fatal(err)

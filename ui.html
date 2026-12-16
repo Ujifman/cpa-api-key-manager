@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Api Key Manager</title>
@@ -139,7 +139,10 @@
       justify-content: space-between;
     }
     nav {
-      height: 68px;
+      min-height: 68px;
+      padding-block: 8px;
+      gap: 5px;
+      flex-wrap: wrap;
     }
     .bar {
       background-color: var(--bg-primary);
@@ -520,7 +523,8 @@
       border-radius: 7px;
       pointer-events: none;
       transform: translateX(-50%);
-      white-space: nowrap;
+      width: max-content;
+      max-width: 90vw;
     }
     #toast {
       bottom: 22px;
@@ -584,7 +588,7 @@
         font-size: 25px;
       }
       nav {
-        height: 60px;
+        min-height: 60px;
       }
       .label:has(input) {
         grid-column: 1/-1;
@@ -603,6 +607,17 @@
       }
     }
 
+    #language {
+      font: inherit;
+      color: inherit;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-primary);
+      border-radius: 8px;
+      padding: 6px;
+      margin-left: auto;
+      margin-right: 6px;
+    }
+    .tabs, header .group, .foot { flex-wrap: wrap; }
     #settings { max-width: 640px; margin: 28px auto; }
     #settings .card { padding: clamp(16px, 4vw, 28px); }
     #settings small { display: block; margin-top: 6px; }
@@ -643,59 +658,69 @@
         Api Key Manager
         <small>CLIProxyAPI</small>
       </div>
+      <select id="language" data-aria="language">
+        <option value="" data-i18n="auto"></option>
+        <option value="zh-CN">简体中文</option>
+        <option value="zh-TW">繁體中文</option>
+        <option value="en">English</option>
+        <option value="ru">Русский</option>
+        <option value="vi">Tiếng Việt</option>
+        <option value="ko">한국어</option>
+        <option value="tr">Türkçe</option>
+      </select>
       <div class="group" id="nav" hidden></div>
     </nav>
   </div>
   <main>
     <p id="error" role="alert"></p>
     <form id="login" class="card">
-      <h2>Подключение к CPA</h2>
+      <h2 data-i18n="connect"></h2>
       <input
         type="password"
         id="secret"
-        placeholder="Ключ управления CPA"
-        aria-label="Ключ управления CPA"
+        data-placeholder="secret"
+        data-aria="secret"
         autocomplete="off"
         required
       />
-      <button class="primary">Открыть</button>
+      <button class="primary" data-i18n="open"></button>
       <label id="rememberOption" hidden>
         <input type="checkbox" id="remember" />
-        Запомнить на этом устройстве
+        <span data-i18n="remember"></span>
       </label>
       <small id="hint" hidden></small>
     </form>
     <section id="settings" hidden>
       <header>
         <div>
-          <h1>Настройки Keeper</h1>
-          <p>Передавайте подписи ключей в CPA Usage Keeper.</p>
+          <h1 data-i18n="settings"></h1>
+          <p data-i18n="intro"></p>
         </div>
       </header>
       <form class="card" autocomplete="off">
-        <label class="toggle"><input type="checkbox" id="keeper-enabled" /> Синхронизировать подписи</label>
-        <p>Без Keeper управление ключами работает автономно.</p>
+        <label class="toggle"><input type="checkbox" id="keeper-enabled" /> <span data-i18n="sync"></span></label>
+        <p data-i18n="independent"></p>
         <div id="keeper-fields" hidden>
-          <label for="keeper-url">Адрес Keeper</label>
+          <label for="keeper-url" data-i18n="url"></label>
           <input type="url" id="keeper-url" placeholder="http://127.0.0.1:8080" spellcheck="false" />
-          <small>Укажите адрес со стороны сервера CPA без /api/v1. Для удалённого сервера нужен HTTPS.</small>
-          <label for="keeper-password">Пароль Keeper</label>
+          <small data-i18n="urlHint"></small>
+          <label for="keeper-password" data-i18n="password"></label>
           <input type="password" id="keeper-password" autocomplete="new-password" />
           <small id="keeper-password-hint"></small>
-          <label id="clear-option"><input type="checkbox" id="keeper-clear" /> Удалить сохранённый пароль</label>
+          <label id="clear-option"><input type="checkbox" id="keeper-clear" /> <span data-i18n="clear"></span></label>
         </div>
-        <p role="status" id="keeper-restart" hidden>Чтобы начать синхронизацию, перезапустите CPA и обновите страницу.</p>
+        <p role="status" id="keeper-restart" hidden data-i18n="restart"></p>
         <div class="group">
-          <button type="button" class="outline" id="settings-back">К ключам</button>
-          <button type="submit" class="primary" id="settings-save">Сохранить</button>
+          <button type="button" class="outline" id="settings-back" data-i18n="back"></button>
+          <button type="submit" class="primary" id="settings-save" data-i18n="save"></button>
         </div>
       </form>
     </section>
     <div id="tools" hidden>
       <header>
         <div>
-          <h1>Клиентские ключи</h1>
-          <p>Управляйте доступом к API и подписями ключей.</p>
+          <h1 data-i18n="keys"></h1>
+          <p data-i18n="about"></p>
         </div>
         <div class="group">
           <button class="outline" id="keeper-sync" hidden></button>
@@ -707,26 +732,26 @@
         <div class="toolbar flex between">
           <div class="tabs"></div>
           <div class="search">
-            <input type="search" placeholder="Поиск по подписи или ключу" aria-label="Поиск" />
+            <input type="search" data-placeholder="searchText" data-aria="search" />
           </div>
         </div>
         <div class="heading row">
-          <span>Ключ и отпечаток</span>
-          <span>Подпись</span>
-          <span>Статус</span>
-          <span>Действия</span>
+          <span data-i18n="fingerprint"></span>
+          <span data-i18n="label"></span>
+          <span data-i18n="status"></span>
+          <span data-i18n="actions"></span>
         </div>
         <div id="rows"></div>
       </div>
       <footer>
-        <div class="flex" id="info">Отключение блокирует новые запросы. Ключ можно включить снова.</div>
+        <div class="flex" id="info"><span data-i18n="info"></span></div>
       </footer>
     </div>
   </main>
   <dialog aria-labelledby="modalTitle">
     <div class="flex between">
       <h2 id="modalTitle"></h2>
-      <button class="ico" aria-label="Закрыть"></button>
+      <button class="ico" data-aria="close"></button>
     </div>
     <div id="confirmDelete">
       <div class="summary">
@@ -734,21 +759,18 @@
         <br />
         <code></code>
       </div>
-      <p>
-        Ключ будет удалён из CPA. Клиенты с этим ключом потеряют доступ. Чтобы временно закрыть доступ,
-        отключите ключ.
-      </p>
+      <p data-i18n="deleteWarning"></p>
     </div>
     <div id="createFields">
       <label for="name">
-        Подпись
-        <small>Необязательно</small>
+        <span data-i18n="label"></span>
+        <small data-i18n="optional"></small>
       </label>
-      <input id="name" maxlength="160" placeholder="Например, Сервис аналитики" />
-      <label for="value">Ключ API</label>
+      <input id="name" maxlength="160" data-placeholder="example" />
+      <label for="value" data-i18n="apiKey"></label>
       <div class="group">
-        <input id="value" autocomplete="off" spellcheck="false" placeholder="Введите ключ" />
-        <button class="outline" id="generate">Сгенерировать</button>
+        <input id="value" autocomplete="off" spellcheck="false" data-placeholder="enter" />
+        <button class="outline" id="generate" data-i18n="generate"></button>
       </div>
       <div class="meter">
         <i></i>
@@ -760,7 +782,7 @@
     </div>
     <p role="alert" id="modalError"></p>
     <div class="group foot">
-      <button class="outline">Отмена</button>
+      <button class="outline" data-i18n="cancel"></button>
       <button class="primary"></button>
     </div>
   </dialog>
@@ -769,6 +791,933 @@
   <script>
     const $ = (s) => document.querySelector(s),
       dialog = $('dialog')
+    const messages = {
+      "en": {
+        "language": "Language",
+        "auto": "Auto",
+        "connect": "Connect to CPA",
+        "secret": "CPA management key",
+        "open": "Open",
+        "remember": "Remember me on this device",
+        "settings": "Keeper settings",
+        "intro": "Send key labels to CPA Usage Keeper.",
+        "sync": "Sync labels",
+        "independent": "You can manage keys without Keeper.",
+        "url": "Keeper URL",
+        "urlHint": "Enter the URL reachable from the CPA server without /api/v1. Remote servers require HTTPS.",
+        "password": "Keeper password",
+        "clear": "Remove saved password",
+        "restart": "Restart CPA and reload this page to start syncing.",
+        "back": "Back to keys",
+        "save": "Save",
+        "keys": "Client keys",
+        "about": "Manage API access and key labels.",
+        "searchText": "Search by label or key",
+        "search": "Search",
+        "fingerprint": "Key and fingerprint",
+        "label": "Label",
+        "status": "Status",
+        "actions": "Actions",
+        "info": "Disabling a key blocks new requests. You can enable it again.",
+        "close": "Close",
+        "deleteWarning": "CPA will remove this key and clients using it will lose access. To block access temporarily, disable the key instead.",
+        "optional": "Optional",
+        "example": "e.g. Analytics service",
+        "apiKey": "API key",
+        "enter": "Enter a key",
+        "generate": "Generate",
+        "cancel": "Cancel",
+        "refresh": "Refresh list",
+        "exit": "Sign out",
+        "create": "Create key",
+        "synced": "Label synced",
+        "waiting": "Waiting for key usage data",
+        "busy": "Syncing",
+        "invalid": "Use up to 128 characters without control characters",
+        "conflict": "Check the mapping or existing label in Keeper",
+        "syncError": "Keeper sync",
+        "started": "Sync started",
+        "stateError": "Could not retrieve status",
+        "syncTip": "Sync labels with Keeper",
+        "saved": "Password saved",
+        "keep": "Leave blank to keep the current password.",
+        "reenter": "Re-enter the password if you change the URL. Leave blank for open access.",
+        "settingsSaved": "Settings saved",
+        "all": "All",
+        "activeTab": "Active",
+        "offTab": "Disabled",
+        "active": "Active",
+        "off": "Disabled",
+        "edit": "Edit label",
+        "copy": "Copy key",
+        "enable": "Enable key",
+        "disable": "Disable key",
+        "delete": "Delete key",
+        "noLabel": "No label",
+        "saveEdit": "Save (Enter)",
+        "cancelEdit": "Cancel (Esc)",
+        "labelSaved": "Label saved",
+        "labelRemoved": "Label removed",
+        "disabled": "Key disabled",
+        "enabled": "Key enabled",
+        "empty": "No matching keys",
+        "confirm": "Delete key?",
+        "enterHint": "Enter a key or generate a random one",
+        "weak": "Weak",
+        "fair": "Fair",
+        "good": "Good",
+        "strong": "Strong",
+        "storageError": "Browser storage is unavailable",
+        "logoutError": "Could not remove the saved login. Clear the site data in your browser.",
+        "authError": "CPA rejected the login. Enter your management key again.",
+        "cpaError": "CPA error",
+        "requestError": "Request failed",
+        "verifyError": "To verify keys, open Api Key Manager over HTTPS or on localhost.",
+        "resolveError": "The key is missing or duplicated in CPA. Refresh the list and check the configuration.",
+        "copyError": "To copy keys, open Api Key Manager over HTTPS or on localhost.",
+        "clipboard": "Allow your browser to write to the clipboard.",
+        "copied": "Key copied",
+        "deleteError": "CPA did not confirm deletion. Refresh the list.",
+        "deleted": "Key deleted",
+        "missing": "Enter or generate a key.",
+        "controls": "Remove control characters from the key.",
+        "duplicate": "This key already exists in CPA.",
+        "reloadError": "CPA accepted the key, but the list did not refresh.",
+        "createError": "Key missing after save. Refresh the list and check the CPA configuration.",
+        "labelError": "Key created, but the label could not be saved.",
+        "blocked": "Key added and still disabled",
+        "created": "Key created",
+        "saveLoginError": "Signed in, but the browser could not save the key.",
+        "secureLogin": "To stay signed in, open this page over HTTPS or on localhost.",
+        "denied": "The browser blocked saving the login.",
+        "restoreError": "Could not restore the login. Enter the key again.",
+        "badRequest": "Invalid request",
+        "stopped": "Plugin stopped",
+        "notFound": "Not found",
+        "responseError": "Response error",
+        "readSettings": "Could not read keeper-settings.json",
+        "checkSettings": "Check the Keeper settings",
+        "saveSettings": "Could not save Keeper settings",
+        "badMethod": "Method not allowed",
+        "urlError": "Use HTTPS or local HTTP for Keeper",
+        "checkPassword": "Check the Keeper password",
+        "keeperError": "Keeper request failed",
+        "checkUrl": "Check the Keeper URL",
+        "unavailable": "Keeper unavailable",
+        "keeperHTTP": "Keeper returned HTTP",
+        "badResponse": "Invalid or oversized Keeper response",
+        "passwordFile": "Could not read the Keeper password file",
+        "notConfirmed": "Keeper did not confirm the label",
+        "links": "Could not save Keeper mappings",
+        "readLabels": "Could not read Api Key Manager labels",
+        "config": "Check the CPA configuration and state file",
+        "oneField": "Change one field at a time",
+        "missingKey": "Key not found",
+        "tooLong": "Label exceeds 160 characters",
+        "writeError": "Could not save changes"
+      },
+      "ru": {
+        "language": "Язык",
+        "auto": "Авто",
+        "connect": "Подключение к CPA",
+        "secret": "Ключ управления CPA",
+        "open": "Открыть",
+        "remember": "Запомнить на этом устройстве",
+        "settings": "Настройки Keeper",
+        "intro": "Передавайте подписи ключей в CPA Usage Keeper.",
+        "sync": "Синхронизировать подписи",
+        "independent": "Без Keeper управление ключами работает автономно.",
+        "url": "Адрес Keeper",
+        "urlHint": "Укажите адрес со стороны сервера CPA без /api/v1. Для удалённого сервера нужен HTTPS.",
+        "password": "Пароль Keeper",
+        "clear": "Удалить сохранённый пароль",
+        "restart": "Чтобы начать синхронизацию, перезапустите CPA и обновите страницу.",
+        "back": "К ключам",
+        "save": "Сохранить",
+        "keys": "Клиентские ключи",
+        "about": "Управляйте доступом к API и подписями ключей.",
+        "searchText": "Поиск по подписи или ключу",
+        "search": "Поиск",
+        "fingerprint": "Ключ и отпечаток",
+        "label": "Подпись",
+        "status": "Статус",
+        "actions": "Действия",
+        "info": "Отключение блокирует новые запросы. Ключ можно включить снова.",
+        "close": "Закрыть",
+        "deleteWarning": "Ключ будет удалён из CPA. Клиенты с этим ключом потеряют доступ. Чтобы временно закрыть доступ, отключите ключ.",
+        "optional": "Необязательно",
+        "example": "Например, Сервис аналитики",
+        "apiKey": "Ключ API",
+        "enter": "Введите ключ",
+        "generate": "Сгенерировать",
+        "cancel": "Отмена",
+        "refresh": "Обновить список",
+        "exit": "Выйти",
+        "create": "Создать ключ",
+        "synced": "Подпись синхронизирована",
+        "waiting": "Ожидание статистики по ключу",
+        "busy": "Синхронизация",
+        "invalid": "Допустимо до 128 символов без управляющих знаков",
+        "conflict": "Проверьте привязку или существующую подпись в Keeper",
+        "syncError": "Синхронизация с Keeper",
+        "started": "Синхронизация запущена",
+        "stateError": "Не удалось получить состояние",
+        "syncTip": "Синхронизировать подписи с Keeper",
+        "saved": "Пароль сохранён",
+        "keep": "Оставьте поле пустым, чтобы сохранить текущий пароль.",
+        "reenter": "При смене адреса введите пароль заново. Для открытого доступа оставьте поле пустым.",
+        "settingsSaved": "Настройки сохранены",
+        "all": "Все",
+        "activeTab": "Активные",
+        "offTab": "Отключённые",
+        "active": "Активен",
+        "off": "Отключён",
+        "edit": "Изменить подпись",
+        "copy": "Копировать ключ",
+        "enable": "Включить ключ",
+        "disable": "Отключить ключ",
+        "delete": "Удалить ключ",
+        "noLabel": "Без подписи",
+        "saveEdit": "Сохранить (Enter)",
+        "cancelEdit": "Отменить (Esc)",
+        "labelSaved": "Подпись сохранена",
+        "labelRemoved": "Подпись удалена",
+        "disabled": "Ключ отключён",
+        "enabled": "Ключ включён",
+        "empty": "Нет подходящих ключей",
+        "confirm": "Удалить ключ?",
+        "enterHint": "Введите ключ или сгенерируйте случайный",
+        "weak": "Слабый",
+        "fair": "Средний",
+        "good": "Хороший",
+        "strong": "Надёжный",
+        "storageError": "Хранилище браузера недоступно",
+        "logoutError": "Не удалось удалить сохранённый вход. Очистите данные сайта в браузере.",
+        "authError": "CPA отклонил авторизацию. Введите ключ управления заново.",
+        "cpaError": "Ошибка CPA",
+        "requestError": "Запрос не выполнен",
+        "verifyError": "Для сверки ключа откройте Api Key Manager по HTTPS или на localhost.",
+        "resolveError": "Ключ отсутствует или повторяется в CPA. Обновите список и проверьте конфигурацию.",
+        "copyError": "Для копирования откройте Api Key Manager по HTTPS или на localhost.",
+        "clipboard": "Разрешите браузеру запись в буфер обмена.",
+        "copied": "Ключ скопирован",
+        "deleteError": "CPA не подтвердил удаление. Обновите список.",
+        "deleted": "Ключ удалён",
+        "missing": "Введите или сгенерируйте ключ.",
+        "controls": "Уберите управляющие символы из ключа.",
+        "duplicate": "Такой ключ уже есть в CPA.",
+        "reloadError": "CPA принял ключ, но список не обновился.",
+        "createError": "Ключ не найден после сохранения. Обновите список и проверьте конфигурацию CPA.",
+        "labelError": "Ключ создан, но подпись не сохранена.",
+        "blocked": "Ключ добавлен с прежней блокировкой",
+        "created": "Ключ создан",
+        "saveLoginError": "Вход выполнен, но браузер не смог сохранить ключ.",
+        "secureLogin": "Для запоминания входа откройте страницу по HTTPS или на localhost.",
+        "denied": "Браузер не разрешил сохранять вход.",
+        "restoreError": "Не удалось восстановить вход. Введите ключ заново.",
+        "badRequest": "Некорректный запрос",
+        "stopped": "Плагин остановлен",
+        "notFound": "Не найдено",
+        "responseError": "Ошибка ответа",
+        "readSettings": "Не удалось прочитать keeper-settings.json",
+        "checkSettings": "Проверьте параметры Keeper",
+        "saveSettings": "Не удалось сохранить настройки Keeper",
+        "badMethod": "Недопустимый метод",
+        "urlError": "Укажите URL Keeper с HTTPS или локальный HTTP",
+        "checkPassword": "Проверьте пароль Keeper",
+        "keeperError": "Ошибка запроса Keeper",
+        "checkUrl": "Проверьте URL Keeper",
+        "unavailable": "Keeper недоступен",
+        "keeperHTTP": "Keeper ответил HTTP",
+        "badResponse": "Некорректный или слишком большой ответ Keeper",
+        "passwordFile": "Не удалось прочитать файл пароля Keeper",
+        "notConfirmed": "Keeper не подтвердил подпись",
+        "links": "Не удалось сохранить связи Keeper",
+        "readLabels": "Не удалось прочитать подписи Api Key Manager",
+        "config": "Проверьте конфигурацию CPA и файл состояния",
+        "oneField": "Измените одно поле",
+        "missingKey": "Ключ не найден",
+        "tooLong": "Подпись длиннее 160 символов",
+        "writeError": "Не удалось сохранить изменения"
+      },
+      "zh-CN": {
+        "language": "语言",
+        "auto": "自动",
+        "connect": "连接到 CPA",
+        "secret": "CPA 管理密钥",
+        "open": "打开",
+        "remember": "在此设备上记住我",
+        "settings": "Keeper 设置",
+        "intro": "将密钥标签发送到 CPA Usage Keeper。",
+        "sync": "同步标签",
+        "independent": "无需 Keeper 也能管理密钥。",
+        "url": "Keeper 地址",
+        "urlHint": "请输入 CPA 服务器可访问的地址，不含 /api/v1。远程服务器必须使用 HTTPS。",
+        "password": "Keeper 密码",
+        "clear": "删除已保存的密码",
+        "restart": "请重启 CPA 并刷新页面以开始同步。",
+        "back": "返回密钥列表",
+        "save": "保存",
+        "keys": "客户端密钥",
+        "about": "管理 API 访问权限和密钥标签。",
+        "searchText": "按标签或密钥搜索",
+        "search": "搜索",
+        "fingerprint": "密钥和指纹",
+        "label": "标签",
+        "status": "状态",
+        "actions": "操作",
+        "info": "停用密钥将阻止新请求。您可以随时重新启用。",
+        "close": "关闭",
+        "deleteWarning": "CPA 将删除此密钥，使用它的客户端将失去访问权限。如需暂时阻止访问，请停用密钥。",
+        "optional": "可选",
+        "example": "例如，分析服务",
+        "apiKey": "API 密钥",
+        "enter": "输入密钥",
+        "generate": "生成",
+        "cancel": "取消",
+        "refresh": "刷新列表",
+        "exit": "退出登录",
+        "create": "创建密钥",
+        "synced": "标签已同步",
+        "waiting": "等待密钥使用数据",
+        "busy": "正在同步",
+        "invalid": "最多 128 个字符，不能包含控制字符",
+        "conflict": "请检查 Keeper 中的关联或已有标签",
+        "syncError": "Keeper 同步",
+        "started": "已开始同步",
+        "stateError": "无法获取状态",
+        "syncTip": "与 Keeper 同步标签",
+        "saved": "密码已保存",
+        "keep": "留空以保留当前密码。",
+        "reenter": "更改地址后请重新输入密码。无需密码时请留空。",
+        "settingsSaved": "设置已保存",
+        "all": "全部",
+        "activeTab": "已启用",
+        "offTab": "已停用",
+        "active": "已启用",
+        "off": "已停用",
+        "edit": "编辑标签",
+        "copy": "复制密钥",
+        "enable": "启用密钥",
+        "disable": "停用密钥",
+        "delete": "删除密钥",
+        "noLabel": "无标签",
+        "saveEdit": "保存 (Enter)",
+        "cancelEdit": "取消 (Esc)",
+        "labelSaved": "标签已保存",
+        "labelRemoved": "标签已删除",
+        "disabled": "密钥已停用",
+        "enabled": "密钥已启用",
+        "empty": "没有匹配的密钥",
+        "confirm": "删除密钥？",
+        "enterHint": "输入密钥或随机生成一个",
+        "weak": "弱",
+        "fair": "中等",
+        "good": "良好",
+        "strong": "强",
+        "storageError": "浏览器存储不可用",
+        "logoutError": "无法删除已保存的登录信息。请清除浏览器中的网站数据。",
+        "authError": "CPA 拒绝了登录。请重新输入管理密钥。",
+        "cpaError": "CPA 错误",
+        "requestError": "请求失败",
+        "verifyError": "请通过 HTTPS 或 localhost 打开 Api Key Manager 以验证密钥。",
+        "resolveError": "CPA 中密钥缺失或重复。请刷新列表并检查配置。",
+        "copyError": "请通过 HTTPS 或 localhost 打开 Api Key Manager 以复制密钥。",
+        "clipboard": "请允许浏览器写入剪贴板。",
+        "copied": "密钥已复制",
+        "deleteError": "CPA 未确认删除。请刷新列表。",
+        "deleted": "密钥已删除",
+        "missing": "请输入或生成密钥。",
+        "controls": "请移除密钥中的控制字符。",
+        "duplicate": "此密钥已存在于 CPA 中。",
+        "reloadError": "CPA 已接受密钥，但列表未刷新。",
+        "createError": "保存后未找到密钥。请刷新列表并检查 CPA 配置。",
+        "labelError": "密钥已创建，但标签未保存。",
+        "blocked": "已添加密钥，仍处于停用状态",
+        "created": "密钥已创建",
+        "saveLoginError": "登录成功，但浏览器无法保存密钥。",
+        "secureLogin": "请通过 HTTPS 或 localhost 打开此页面以保存登录信息。",
+        "denied": "浏览器禁止保存登录信息。",
+        "restoreError": "无法恢复登录。请重新输入密钥。",
+        "badRequest": "请求无效",
+        "stopped": "插件已停止",
+        "notFound": "未找到",
+        "responseError": "响应错误",
+        "readSettings": "无法读取 keeper-settings.json",
+        "checkSettings": "请检查 Keeper 设置",
+        "saveSettings": "无法保存 Keeper 设置",
+        "badMethod": "不允许此方法",
+        "urlError": "Keeper 请使用 HTTPS 或本地 HTTP",
+        "checkPassword": "请检查 Keeper 密码",
+        "keeperError": "Keeper 请求失败",
+        "checkUrl": "请检查 Keeper 地址",
+        "unavailable": "Keeper 不可用",
+        "keeperHTTP": "Keeper 返回 HTTP",
+        "badResponse": "Keeper 响应无效或过大",
+        "passwordFile": "无法读取 Keeper 密码文件",
+        "notConfirmed": "Keeper 未确认标签",
+        "links": "无法保存 Keeper 关联",
+        "readLabels": "无法读取 Api Key Manager 标签",
+        "config": "请检查 CPA 配置和状态文件",
+        "oneField": "一次只能修改一个字段",
+        "missingKey": "未找到密钥",
+        "tooLong": "标签超过 160 个字符",
+        "writeError": "无法保存更改"
+      },
+      "zh-TW": {
+        "language": "語言",
+        "auto": "自動",
+        "connect": "連線至 CPA",
+        "secret": "CPA 管理金鑰",
+        "open": "開啟",
+        "remember": "在這台裝置上記住我",
+        "settings": "Keeper 設定",
+        "intro": "將金鑰標籤傳送至 CPA Usage Keeper。",
+        "sync": "同步標籤",
+        "independent": "無須 Keeper 也能管理金鑰。",
+        "url": "Keeper 網址",
+        "urlHint": "請輸入 CPA 伺服器可存取的網址，不含 /api/v1。遠端伺服器需使用 HTTPS。",
+        "password": "Keeper 密碼",
+        "clear": "刪除已儲存的密碼",
+        "restart": "請重新啟動 CPA 並重新整理頁面以開始同步。",
+        "back": "返回金鑰清單",
+        "save": "儲存",
+        "keys": "用戶端金鑰",
+        "about": "管理 API 存取權限和金鑰標籤。",
+        "searchText": "依標籤或金鑰搜尋",
+        "search": "搜尋",
+        "fingerprint": "金鑰和指紋",
+        "label": "標籤",
+        "status": "狀態",
+        "actions": "操作",
+        "info": "停用金鑰將阻擋新請求。您可以隨時重新啟用。",
+        "close": "關閉",
+        "deleteWarning": "CPA 將刪除此金鑰，使用它的用戶端將失去存取權限。若要暫時封鎖存取，請停用金鑰。",
+        "optional": "選填",
+        "example": "例如，分析服務",
+        "apiKey": "API 金鑰",
+        "enter": "輸入金鑰",
+        "generate": "產生",
+        "cancel": "取消",
+        "refresh": "重新整理清單",
+        "exit": "登出",
+        "create": "建立金鑰",
+        "synced": "標籤已同步",
+        "waiting": "等待金鑰使用資料",
+        "busy": "正在同步",
+        "invalid": "最多 128 個字元，不得包含控制字元",
+        "conflict": "請檢查 Keeper 中的關聯或現有標籤",
+        "syncError": "Keeper 同步",
+        "started": "已開始同步",
+        "stateError": "無法取得狀態",
+        "syncTip": "與 Keeper 同步標籤",
+        "saved": "密碼已儲存",
+        "keep": "留空以保留目前的密碼。",
+        "reenter": "變更網址後請重新輸入密碼。無須密碼時請留空。",
+        "settingsSaved": "設定已儲存",
+        "all": "全部",
+        "activeTab": "已啟用",
+        "offTab": "已停用",
+        "active": "已啟用",
+        "off": "已停用",
+        "edit": "編輯標籤",
+        "copy": "複製金鑰",
+        "enable": "啟用金鑰",
+        "disable": "停用金鑰",
+        "delete": "刪除金鑰",
+        "noLabel": "無標籤",
+        "saveEdit": "儲存 (Enter)",
+        "cancelEdit": "取消 (Esc)",
+        "labelSaved": "標籤已儲存",
+        "labelRemoved": "標籤已刪除",
+        "disabled": "金鑰已停用",
+        "enabled": "金鑰已啟用",
+        "empty": "沒有相符的金鑰",
+        "confirm": "刪除金鑰？",
+        "enterHint": "輸入金鑰或隨機產生一組",
+        "weak": "弱",
+        "fair": "中等",
+        "good": "良好",
+        "strong": "強",
+        "storageError": "瀏覽器儲存空間無法使用",
+        "logoutError": "無法刪除已儲存的登入資訊。請清除瀏覽器中的網站資料。",
+        "authError": "CPA 拒絕登入。請重新輸入管理金鑰。",
+        "cpaError": "CPA 錯誤",
+        "requestError": "請求失敗",
+        "verifyError": "請透過 HTTPS 或 localhost 開啟 Api Key Manager 以驗證金鑰。",
+        "resolveError": "CPA 中的金鑰不存在或重複。請重新整理清單並檢查設定。",
+        "copyError": "請透過 HTTPS 或 localhost 開啟 Api Key Manager 以複製金鑰。",
+        "clipboard": "請允許瀏覽器寫入剪貼簿。",
+        "copied": "金鑰已複製",
+        "deleteError": "CPA 未確認刪除。請重新整理清單。",
+        "deleted": "金鑰已刪除",
+        "missing": "請輸入或產生金鑰。",
+        "controls": "請移除金鑰中的控制字元。",
+        "duplicate": "CPA 中已有此金鑰。",
+        "reloadError": "CPA 已接受金鑰，但清單未更新。",
+        "createError": "儲存後找不到金鑰。請重新整理清單並檢查 CPA 設定。",
+        "labelError": "金鑰已建立，但標籤未儲存。",
+        "blocked": "已新增金鑰，仍為停用狀態",
+        "created": "金鑰已建立",
+        "saveLoginError": "已登入，但瀏覽器無法儲存金鑰。",
+        "secureLogin": "請透過 HTTPS 或 localhost 開啟此頁面以儲存登入資訊。",
+        "denied": "瀏覽器禁止儲存登入資訊。",
+        "restoreError": "無法還原登入狀態。請重新輸入金鑰。",
+        "badRequest": "請求無效",
+        "stopped": "外掛程式已停止",
+        "notFound": "找不到資源",
+        "responseError": "回應錯誤",
+        "readSettings": "無法讀取 keeper-settings.json",
+        "checkSettings": "請檢查 Keeper 設定",
+        "saveSettings": "無法儲存 Keeper 設定",
+        "badMethod": "不允許此方法",
+        "urlError": "Keeper 請使用 HTTPS 或本機 HTTP",
+        "checkPassword": "請檢查 Keeper 密碼",
+        "keeperError": "Keeper 請求失敗",
+        "checkUrl": "請檢查 Keeper 網址",
+        "unavailable": "Keeper 無法使用",
+        "keeperHTTP": "Keeper 傳回 HTTP",
+        "badResponse": "Keeper 回應無效或過大",
+        "passwordFile": "無法讀取 Keeper 密碼檔",
+        "notConfirmed": "Keeper 未確認標籤",
+        "links": "無法儲存 Keeper 關聯",
+        "readLabels": "無法讀取 Api Key Manager 標籤",
+        "config": "請檢查 CPA 設定和狀態檔",
+        "oneField": "一次只能修改一個欄位",
+        "missingKey": "找不到金鑰",
+        "tooLong": "標籤超過 160 個字元",
+        "writeError": "無法儲存變更"
+      },
+      "vi": {
+        "language": "Ngôn ngữ",
+        "auto": "Tự động",
+        "connect": "Kết nối với CPA",
+        "secret": "Khóa quản trị CPA",
+        "open": "Mở",
+        "remember": "Ghi nhớ trên thiết bị này",
+        "settings": "Cài đặt Keeper",
+        "intro": "Gửi nhãn khóa đến CPA Usage Keeper.",
+        "sync": "Đồng bộ nhãn",
+        "independent": "Bạn có thể quản lý khóa mà không cần Keeper.",
+        "url": "Địa chỉ Keeper",
+        "urlHint": "Nhập địa chỉ máy chủ CPA có thể truy cập, bỏ phần /api/v1. Máy chủ từ xa yêu cầu HTTPS.",
+        "password": "Mật khẩu Keeper",
+        "clear": "Xóa mật khẩu đã lưu",
+        "restart": "Khởi động lại CPA và tải lại trang để bắt đầu đồng bộ.",
+        "back": "Quay lại danh sách khóa",
+        "save": "Lưu",
+        "keys": "Khóa ứng dụng khách",
+        "about": "Quản lý quyền truy cập API và nhãn khóa.",
+        "searchText": "Tìm theo nhãn hoặc khóa",
+        "search": "Tìm kiếm",
+        "fingerprint": "Khóa và dấu vân tay",
+        "label": "Nhãn",
+        "status": "Trạng thái",
+        "actions": "Thao tác",
+        "info": "Tắt khóa sẽ chặn yêu cầu mới. Bạn có thể bật lại khóa.",
+        "close": "Đóng",
+        "deleteWarning": "CPA sẽ xóa khóa này. Các ứng dụng dùng khóa sẽ mất quyền truy cập. Để chặn tạm thời, hãy tắt khóa.",
+        "optional": "Không bắt buộc",
+        "example": "Ví dụ, dịch vụ phân tích",
+        "apiKey": "Khóa API",
+        "enter": "Nhập khóa",
+        "generate": "Tạo ngẫu nhiên",
+        "cancel": "Hủy",
+        "refresh": "Làm mới danh sách",
+        "exit": "Đăng xuất",
+        "create": "Tạo khóa",
+        "synced": "Đã đồng bộ nhãn",
+        "waiting": "Đang chờ dữ liệu sử dụng khóa",
+        "busy": "Đang đồng bộ",
+        "invalid": "Tối đa 128 ký tự, không dùng ký tự điều khiển",
+        "conflict": "Kiểm tra liên kết hoặc nhãn hiện có trong Keeper",
+        "syncError": "Đồng bộ với Keeper",
+        "started": "Đã bắt đầu đồng bộ",
+        "stateError": "Không thể lấy trạng thái",
+        "syncTip": "Đồng bộ nhãn với Keeper",
+        "saved": "Đã lưu mật khẩu",
+        "keep": "Để trống để giữ mật khẩu hiện tại.",
+        "reenter": "Nhập lại mật khẩu khi đổi địa chỉ. Để trống nếu cho phép truy cập tự do.",
+        "settingsSaved": "Đã lưu cài đặt",
+        "all": "Tất cả",
+        "activeTab": "Đang bật",
+        "offTab": "Đã tắt",
+        "active": "Đang bật",
+        "off": "Đã tắt",
+        "edit": "Sửa nhãn",
+        "copy": "Sao chép khóa",
+        "enable": "Bật khóa",
+        "disable": "Tắt khóa",
+        "delete": "Xóa khóa",
+        "noLabel": "Chưa có nhãn",
+        "saveEdit": "Lưu (Enter)",
+        "cancelEdit": "Hủy (Esc)",
+        "labelSaved": "Đã lưu nhãn",
+        "labelRemoved": "Đã xóa nhãn",
+        "disabled": "Đã tắt khóa",
+        "enabled": "Đã bật khóa",
+        "empty": "Không có khóa phù hợp",
+        "confirm": "Xóa khóa?",
+        "enterHint": "Nhập khóa hoặc tạo khóa ngẫu nhiên",
+        "weak": "Yếu",
+        "fair": "Trung bình",
+        "good": "Tốt",
+        "strong": "Mạnh",
+        "storageError": "Bộ nhớ trình duyệt không khả dụng",
+        "logoutError": "Không thể xóa thông tin đăng nhập đã lưu. Hãy xóa dữ liệu trang web trong trình duyệt.",
+        "authError": "CPA từ chối đăng nhập. Hãy nhập lại khóa quản trị.",
+        "cpaError": "Lỗi CPA",
+        "requestError": "Yêu cầu thất bại",
+        "verifyError": "Để xác minh khóa, hãy mở Api Key Manager qua HTTPS hoặc trên localhost.",
+        "resolveError": "Khóa bị thiếu hoặc trùng trong CPA. Hãy làm mới danh sách và kiểm tra cấu hình.",
+        "copyError": "Để sao chép khóa, hãy mở Api Key Manager qua HTTPS hoặc trên localhost.",
+        "clipboard": "Cho phép trình duyệt ghi vào bộ nhớ tạm.",
+        "copied": "Đã sao chép khóa",
+        "deleteError": "CPA chưa xác nhận xóa. Hãy làm mới danh sách.",
+        "deleted": "Đã xóa khóa",
+        "missing": "Nhập hoặc tạo khóa.",
+        "controls": "Xóa ký tự điều khiển khỏi khóa.",
+        "duplicate": "Khóa này đã tồn tại trong CPA.",
+        "reloadError": "CPA đã chấp nhận khóa nhưng chưa làm mới được danh sách.",
+        "createError": "Không tìm thấy khóa sau khi lưu. Hãy làm mới danh sách và kiểm tra cấu hình CPA.",
+        "labelError": "Đã tạo khóa nhưng không lưu được nhãn.",
+        "blocked": "Đã thêm khóa, khóa vẫn bị tắt",
+        "created": "Đã tạo khóa",
+        "saveLoginError": "Đã đăng nhập nhưng trình duyệt không lưu được khóa.",
+        "secureLogin": "Để duy trì đăng nhập, hãy mở trang qua HTTPS hoặc trên localhost.",
+        "denied": "Trình duyệt không cho phép lưu thông tin đăng nhập.",
+        "restoreError": "Không thể khôi phục đăng nhập. Hãy nhập lại khóa.",
+        "badRequest": "Yêu cầu không hợp lệ",
+        "stopped": "Tiện ích đã dừng",
+        "notFound": "Không tìm thấy",
+        "responseError": "Lỗi phản hồi",
+        "readSettings": "Không đọc được keeper-settings.json",
+        "checkSettings": "Kiểm tra cài đặt Keeper",
+        "saveSettings": "Không lưu được cài đặt Keeper",
+        "badMethod": "Phương thức không được phép",
+        "urlError": "Dùng HTTPS hoặc HTTP cục bộ cho Keeper",
+        "checkPassword": "Kiểm tra mật khẩu Keeper",
+        "keeperError": "Yêu cầu Keeper thất bại",
+        "checkUrl": "Kiểm tra địa chỉ Keeper",
+        "unavailable": "Keeper không khả dụng",
+        "keeperHTTP": "Keeper trả về HTTP",
+        "badResponse": "Phản hồi Keeper không hợp lệ hoặc quá lớn",
+        "passwordFile": "Không đọc được tệp mật khẩu Keeper",
+        "notConfirmed": "Keeper chưa xác nhận nhãn",
+        "links": "Không lưu được liên kết Keeper",
+        "readLabels": "Không đọc được nhãn Api Key Manager",
+        "config": "Kiểm tra cấu hình CPA và tệp trạng thái",
+        "oneField": "Mỗi lần chỉ thay đổi một trường",
+        "missingKey": "Không tìm thấy khóa",
+        "tooLong": "Nhãn dài quá 160 ký tự",
+        "writeError": "Không lưu được thay đổi"
+      },
+      "ko": {
+        "language": "언어",
+        "auto": "자동",
+        "connect": "CPA 연결",
+        "secret": "CPA 관리 키",
+        "open": "열기",
+        "remember": "이 기기에서 로그인 유지",
+        "settings": "Keeper 설정",
+        "intro": "키 라벨을 CPA Usage Keeper로 전송합니다.",
+        "sync": "라벨 동기화",
+        "independent": "Keeper 없이도 키를 관리할 수 있습니다.",
+        "url": "Keeper 주소",
+        "urlHint": "CPA 서버에서 접근할 수 있는 주소를 /api/v1 없이 입력하세요. 원격 서버는 HTTPS가 필요합니다.",
+        "password": "Keeper 비밀번호",
+        "clear": "저장된 비밀번호 삭제",
+        "restart": "동기화를 시작하려면 CPA를 재시작하고 페이지를 새로고침하세요.",
+        "back": "키 목록으로",
+        "save": "저장",
+        "keys": "클라이언트 키",
+        "about": "API 접근 권한과 키 라벨을 관리합니다.",
+        "searchText": "라벨 또는 키로 검색",
+        "search": "검색",
+        "fingerprint": "키 및 지문",
+        "label": "라벨",
+        "status": "상태",
+        "actions": "작업",
+        "info": "키를 비활성화하면 새 요청이 차단됩니다. 다시 활성화할 수 있습니다.",
+        "close": "닫기",
+        "deleteWarning": "CPA에서 이 키를 삭제하면 이 키를 사용하는 클라이언트가 접근할 수 없습니다. 일시적으로 차단하려면 키를 비활성화하세요.",
+        "optional": "선택 사항",
+        "example": "예시, 분석 서비스",
+        "apiKey": "API 키",
+        "enter": "키 입력",
+        "generate": "생성",
+        "cancel": "취소",
+        "refresh": "목록 새로고침",
+        "exit": "로그아웃",
+        "create": "키 만들기",
+        "synced": "라벨 동기화 완료",
+        "waiting": "키 사용량 데이터 대기 중",
+        "busy": "동기화 중",
+        "invalid": "제어 문자 없이 최대 128자까지 입력하세요",
+        "conflict": "Keeper의 연결 또는 기존 라벨을 확인하세요",
+        "syncError": "Keeper 동기화",
+        "started": "동기화 시작됨",
+        "stateError": "상태를 가져오지 못했습니다",
+        "syncTip": "Keeper와 라벨 동기화",
+        "saved": "비밀번호 저장됨",
+        "keep": "현재 비밀번호를 유지하려면 비워 두세요.",
+        "reenter": "주소를 변경하면 비밀번호를 다시 입력하세요. 공개 접근은 비워 두세요.",
+        "settingsSaved": "설정 저장됨",
+        "all": "전체",
+        "activeTab": "활성",
+        "offTab": "비활성",
+        "active": "활성",
+        "off": "비활성",
+        "edit": "라벨 편집",
+        "copy": "키 복사",
+        "enable": "키 활성화",
+        "disable": "키 비활성화",
+        "delete": "키 삭제",
+        "noLabel": "라벨 없음",
+        "saveEdit": "저장 (Enter)",
+        "cancelEdit": "취소 (Esc)",
+        "labelSaved": "라벨 저장됨",
+        "labelRemoved": "라벨 삭제됨",
+        "disabled": "키 비활성화됨",
+        "enabled": "키 활성화됨",
+        "empty": "일치하는 키 없음",
+        "confirm": "키를 삭제할까요?",
+        "enterHint": "키를 입력하거나 임의로 생성하세요",
+        "weak": "약함",
+        "fair": "보통",
+        "good": "좋음",
+        "strong": "강함",
+        "storageError": "브라우저 저장소를 사용할 수 없습니다",
+        "logoutError": "저장된 로그인을 삭제하지 못했습니다. 브라우저에서 사이트 데이터를 지우세요.",
+        "authError": "CPA가 로그인을 거부했습니다. 관리 키를 다시 입력하세요.",
+        "cpaError": "CPA 오류",
+        "requestError": "요청 실패",
+        "verifyError": "키를 확인하려면 HTTPS 또는 localhost에서 Api Key Manager를 여세요.",
+        "resolveError": "CPA에 키가 없거나 중복되었습니다. 목록을 새로고침하고 구성을 확인하세요.",
+        "copyError": "복사하려면 HTTPS 또는 localhost에서 Api Key Manager를 여세요.",
+        "clipboard": "브라우저에서 클립보드 쓰기를 허용하세요.",
+        "copied": "키 복사됨",
+        "deleteError": "CPA에서 삭제를 확인하지 못했습니다. 목록을 새로고침하세요.",
+        "deleted": "키 삭제됨",
+        "missing": "키를 입력하거나 생성하세요.",
+        "controls": "키에서 제어 문자를 제거하세요.",
+        "duplicate": "CPA에 이미 있는 키입니다.",
+        "reloadError": "CPA에서 키를 수락했지만 목록을 새로고침하지 못했습니다.",
+        "createError": "저장 후 키를 찾지 못했습니다. 목록을 새로고침하고 CPA 구성을 확인하세요.",
+        "labelError": "키를 만들었지만 라벨을 저장하지 못했습니다.",
+        "blocked": "키 추가됨, 기존 비활성 상태 유지",
+        "created": "키 생성됨",
+        "saveLoginError": "로그인했지만 브라우저에서 키를 저장하지 못했습니다.",
+        "secureLogin": "로그인 상태를 유지하려면 HTTPS 또는 localhost에서 페이지를 여세요.",
+        "denied": "브라우저에서 로그인 정보 저장을 차단했습니다.",
+        "restoreError": "로그인을 복원하지 못했습니다. 키를 다시 입력하세요.",
+        "badRequest": "잘못된 요청",
+        "stopped": "플러그인 중지됨",
+        "notFound": "찾을 수 없음",
+        "responseError": "응답 오류",
+        "readSettings": "keeper-settings.json 읽기 실패",
+        "checkSettings": "Keeper 설정을 확인하세요",
+        "saveSettings": "Keeper 설정을 저장하지 못했습니다",
+        "badMethod": "허용되지 않는 메서드",
+        "urlError": "Keeper에 HTTPS 또는 로컬 HTTP를 사용하세요",
+        "checkPassword": "Keeper 비밀번호를 확인하세요",
+        "keeperError": "Keeper 요청 실패",
+        "checkUrl": "Keeper 주소를 확인하세요",
+        "unavailable": "Keeper에 연결할 수 없습니다",
+        "keeperHTTP": "Keeper HTTP 응답",
+        "badResponse": "Keeper 응답이 잘못되었거나 너무 큽니다",
+        "passwordFile": "Keeper 비밀번호 파일을 읽지 못했습니다",
+        "notConfirmed": "Keeper에서 라벨을 확인하지 못했습니다",
+        "links": "Keeper 연결 정보를 저장하지 못했습니다",
+        "readLabels": "Api Key Manager 라벨을 읽지 못했습니다",
+        "config": "CPA 구성과 상태 파일을 확인하세요",
+        "oneField": "한 번에 한 필드만 변경하세요",
+        "missingKey": "키를 찾을 수 없습니다",
+        "tooLong": "라벨이 160자를 초과합니다",
+        "writeError": "변경 사항을 저장하지 못했습니다"
+      },
+      "tr": {
+        "language": "Dil",
+        "auto": "Otomatik",
+        "connect": "CPA’ya bağlan",
+        "secret": "CPA yönetim anahtarı",
+        "open": "Aç",
+        "remember": "Bu cihazda beni hatırla",
+        "settings": "Keeper ayarları",
+        "intro": "Anahtar etiketlerini CPA Usage Keeper’a gönderin.",
+        "sync": "Etiketleri eşitle",
+        "independent": "Keeper olmadan da anahtarları yönetebilirsiniz.",
+        "url": "Keeper adresi",
+        "urlHint": "CPA sunucusunun erişebildiği adresi /api/v1 olmadan girin. Uzak sunucular için HTTPS gerekir.",
+        "password": "Keeper parolası",
+        "clear": "Kayıtlı parolayı sil",
+        "restart": "Eşitlemeyi başlatmak için CPA’yı yeniden başlatıp sayfayı yenileyin.",
+        "back": "Anahtarlara dön",
+        "save": "Kaydet",
+        "keys": "İstemci anahtarları",
+        "about": "API erişimini ve anahtar etiketlerini yönetin.",
+        "searchText": "Etiket veya anahtarla ara",
+        "search": "Ara",
+        "fingerprint": "Anahtar ve parmak izi",
+        "label": "Etiket",
+        "status": "Durum",
+        "actions": "İşlemler",
+        "info": "Anahtarı devre dışı bırakmak yeni istekleri engeller. Anahtarı tekrar etkinleştirebilirsiniz.",
+        "close": "Kapat",
+        "deleteWarning": "Bu anahtar CPA’dan silinecek ve kullanan istemciler erişimi kaybedecek. Erişimi geçici olarak engellemek için anahtarı devre dışı bırakın.",
+        "optional": "İsteğe bağlı",
+        "example": "Örneğin, analiz hizmeti",
+        "apiKey": "API anahtarı",
+        "enter": "Anahtar girin",
+        "generate": "Oluştur",
+        "cancel": "İptal",
+        "refresh": "Listeyi yenile",
+        "exit": "Çıkış yap",
+        "create": "Anahtar oluştur",
+        "synced": "Etiket eşitlendi",
+        "waiting": "Anahtar kullanım verileri bekleniyor",
+        "busy": "Eşitleniyor",
+        "invalid": "Denetim karakterleri olmadan en fazla 128 karakter kullanın",
+        "conflict": "Keeper’daki eşlemeyi veya mevcut etiketi kontrol edin",
+        "syncError": "Keeper eşitlemesi",
+        "started": "Eşitleme başladı",
+        "stateError": "Durum alınamadı",
+        "syncTip": "Etiketleri Keeper ile eşitle",
+        "saved": "Parola kaydedildi",
+        "keep": "Geçerli parolayı korumak için boş bırakın.",
+        "reenter": "Adresi değiştirirseniz parolayı yeniden girin. Açık erişim için boş bırakın.",
+        "settingsSaved": "Ayarlar kaydedildi",
+        "all": "Tümü",
+        "activeTab": "Etkin",
+        "offTab": "Kapalı",
+        "active": "Etkin",
+        "off": "Devre dışı",
+        "edit": "Etiketi düzenle",
+        "copy": "Anahtarı kopyala",
+        "enable": "Anahtarı etkinleştir",
+        "disable": "Anahtarı devre dışı bırak",
+        "delete": "Anahtarı sil",
+        "noLabel": "Etiketsiz",
+        "saveEdit": "Kaydet (Enter)",
+        "cancelEdit": "İptal (Esc)",
+        "labelSaved": "Etiket kaydedildi",
+        "labelRemoved": "Etiket silindi",
+        "disabled": "Anahtar devre dışı bırakıldı",
+        "enabled": "Anahtar etkinleştirildi",
+        "empty": "Eşleşen anahtar yok",
+        "confirm": "Anahtar silinsin mi?",
+        "enterHint": "Anahtar girin veya rastgele oluşturun",
+        "weak": "Zayıf",
+        "fair": "Orta",
+        "good": "İyi",
+        "strong": "Güçlü",
+        "storageError": "Tarayıcı depolama alanı kullanılamıyor",
+        "logoutError": "Kayıtlı oturum silinemedi. Tarayıcıdaki site verilerini temizleyin.",
+        "authError": "CPA girişi reddetti. Yönetim anahtarınızı yeniden girin.",
+        "cpaError": "CPA hatası",
+        "requestError": "İstek başarısız oldu",
+        "verifyError": "Anahtarı doğrulamak için Api Key Manager’ı HTTPS üzerinden veya localhost’ta açın.",
+        "resolveError": "Anahtar CPA’da yok veya yinelenmiş. Listeyi yenileyip yapılandırmayı kontrol edin.",
+        "copyError": "Kopyalamak için Api Key Manager’ı HTTPS üzerinden veya localhost’ta açın.",
+        "clipboard": "Tarayıcının panoya yazmasına izin verin.",
+        "copied": "Anahtar kopyalandı",
+        "deleteError": "CPA silme işlemini doğrulamadı. Listeyi yenileyin.",
+        "deleted": "Anahtar silindi",
+        "missing": "Anahtar girin veya oluşturun.",
+        "controls": "Anahtardaki denetim karakterlerini kaldırın.",
+        "duplicate": "Bu anahtar CPA’da zaten var.",
+        "reloadError": "CPA anahtarı kabul etti ancak liste yenilenemedi.",
+        "createError": "Kayıttan sonra anahtar bulunamadı. Listeyi yenileyip CPA yapılandırmasını kontrol edin.",
+        "labelError": "Anahtar oluşturuldu ancak etiket kaydedilemedi.",
+        "blocked": "Anahtar eklendi ve hâlâ devre dışı",
+        "created": "Anahtar oluşturuldu",
+        "saveLoginError": "Giriş yapıldı ancak tarayıcı anahtarı kaydedemedi.",
+        "secureLogin": "Girişi hatırlamak için sayfayı HTTPS üzerinden veya localhost’ta açın.",
+        "denied": "Tarayıcı giriş bilgilerinin kaydedilmesini engelledi.",
+        "restoreError": "Oturum geri yüklenemedi. Anahtarı yeniden girin.",
+        "badRequest": "Geçersiz istek",
+        "stopped": "Eklenti durdu",
+        "notFound": "Bulunamadı",
+        "responseError": "Yanıt hatası",
+        "readSettings": "keeper-settings.json okunamadı",
+        "checkSettings": "Keeper ayarlarını kontrol edin",
+        "saveSettings": "Keeper ayarları kaydedilemedi",
+        "badMethod": "Yönteme izin verilmiyor",
+        "urlError": "Keeper için HTTPS veya yerel HTTP kullanın",
+        "checkPassword": "Keeper parolasını kontrol edin",
+        "keeperError": "Keeper isteği başarısız oldu",
+        "checkUrl": "Keeper adresini kontrol edin",
+        "unavailable": "Keeper’a ulaşılamıyor",
+        "keeperHTTP": "Keeper HTTP yanıtı",
+        "badResponse": "Keeper yanıtı geçersiz veya çok büyük",
+        "passwordFile": "Keeper parola dosyası okunamadı",
+        "notConfirmed": "Keeper etiketi doğrulamadı",
+        "links": "Keeper eşlemeleri kaydedilemedi",
+        "readLabels": "Api Key Manager etiketleri okunamadı",
+        "config": "CPA yapılandırmasını ve durum dosyasını kontrol edin",
+        "oneField": "Her seferinde tek bir alanı değiştirin",
+        "missingKey": "Anahtar bulunamadı",
+        "tooLong": "Etiket 160 karakteri aşıyor",
+        "writeError": "Değişiklikler kaydedilemedi"
+      }
+    }
+    const language = $('#language')
+    const preference = 'cpa-api-key-manager-language'
+    const panelLanguage = 'cli-proxy-language'
+    let locale = 'en'
+    function storedLanguage(key) {
+      let value
+      try {
+        value = localStorage.getItem(key)
+        const parsed = JSON.parse(value)
+        value = parsed?.state?.language ?? parsed?.language ?? parsed
+      } catch {
+        // CPA also accepts plain strings. Storage can be blocked in a frame.
+      }
+      return typeof value === 'string' && Object.hasOwn(messages, value) ? value : ''
+    }
+    function browserLanguage() {
+      const language = (navigator.languages?.[0] || navigator.language || 'en').toLowerCase()
+      if (/^zh-(tw|hk|mo|hant)/.test(language)) return 'zh-TW'
+      if (language.startsWith('zh')) return 'zh-CN'
+      const base = language.split('-')[0]
+      return Object.hasOwn(messages, base) ? base : 'en'
+    }
+    const t = (key) => messages[locale][key] ?? messages.en[key]
+    function setMessage(element, key) {
+      element.dataset.i18n = key
+      element.textContent = t(key)
+    }
+    function translateElements(root) {
+      for (const el of root.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n)
+      for (const el of root.querySelectorAll('[data-aria]')) el.setAttribute('aria-label', t(el.dataset.aria))
+      for (const el of root.querySelectorAll('[data-placeholder]')) el.placeholder = t(el.dataset.placeholder)
+      for (const el of root.querySelectorAll('[data-tip-key]')) el.dataset.tip = t(el.dataset.tipKey)
+    }
+    // Keep API errors readable for non-browser clients. Never translate user data.
+    const errorKeys = new Map(Object.entries(messages.en).map(([key, text]) => [text, key]))
+    function translateServerError(message) {
+      const http = /^(.*) (\d{3})$/.exec(message)
+      const key = errorKeys.get(http ? http[1] : message)
+      return key ? t(key) + (http ? ' ' + http[2] : '') : t('requestError')
+    }
+    function describeError(error) {
+      const message = translateServerError(error.message)
+      return error.cause ? message + ' ' + translateServerError(error.cause.message) : message
+    }
+    function applyLanguage() {
+      locale = language.value || storedLanguage(panelLanguage) || browserLanguage()
+      document.documentElement.lang = locale
+      // Update only marked nodes so inline edits and open dialogs keep their values.
+      translateElements(document)
+      if (savedSettings) updateFields()
+      if (hasKeeper) showKeeperState()
+      for (const el of document.querySelectorAll('#error, #modalError')) {
+        if (el.textContent && el.lastError) el.textContent = describeError(el.lastError)
+      }
+      repositionTooltip()
+    }
+
     const paths = {
       plus: 'M12 5v14 M5 12h14',
       settings: 'M9 4l1-2h4l1 2 2 1 2.5-.2 2 3.5L20 11v2l1.5 2.7-2 3.5L17 19l-2 1-1 2h-4l-1-2-2-1-2.5.2-2-3.5L4 13v-2L2.5 8.3l2-3.5L7 5Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
@@ -784,33 +1733,27 @@
       info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 11v5 M12 7v.5',
     }
     const icon = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + paths[n] + '"/></svg>'
-    const btn = (i, t, c = '') =>
+    const btn = (i, key, c = '') =>
       '<button type="button" class="ico ' +
       c +
-      '" aria-label="' +
-      t +
-      '" data-tip="' +
-      t +
+      '" data-aria="' +
+      key +
+      '" data-tip-key="' +
+      key +
       '">' +
       icon(i) +
       '</button>'
-    $('#nav').innerHTML = btn('refresh', 'Обновить список') + btn('settings', 'Настройки Keeper', 'settings') + btn('exit', 'Выйти')
+    $('#nav').innerHTML = btn('refresh', 'refresh') + btn('settings', 'settings', 'settings') + btn('exit', 'exit')
     $('#nav').firstElementChild.id = 'refresh'
     $('#nav').lastElementChild.id = 'logout'
-    $('#add').innerHTML = icon('plus') + 'Создать ключ'
+    $('#add').innerHTML = icon('plus') + '<span data-i18n="create"></span>'
     let hasKeeper = document.documentElement.hasAttribute('data-keeper')
     let keeperStatus = {}, keeperTimer, keeperSession = 0
-    const keeperMessages = {
-      synced: 'Подпись синхронизирована',
-      waiting: 'Ожидание статистики по ключу',
-      busy: 'Синхронизация',
-      invalid: 'Допустимо до 128 символов без управляющих знаков',
-      conflict: 'Проверьте привязку или существующую подпись в Keeper',
-    }
     function showKeeperState() {
-      const { error, busy, keys } = keeperStatus
+      const { busy, keys } = keeperStatus
+      const error = keeperStatus.error && translateServerError(keeperStatus.error)
       $('#keeper-note').hidden = !error
-      $('#keeper-note').textContent = error ? 'Синхронизация с Keeper: ' + error : ''
+      $('#keeper-note').textContent = error ? t('syncError') + ' · ' + error : ''
       $('#keeper-sync').setAttribute('aria-busy', String(!!busy))
       for (const badge of document.querySelectorAll('.keeper-state')) {
         const status = error ? 'error' : busy ? 'busy' : keys?.[badge.closest('.row').dataset.id] || 'waiting'
@@ -818,7 +1761,7 @@
           badge.dataset.status = status
           badge.innerHTML = icon(status === 'synced' ? 'ok' : status === 'busy' ? 'refresh' : 'info')
         }
-        badge.dataset.tip = 'Keeper · ' + (error || keeperMessages[status])
+        badge.dataset.tip = 'Keeper · ' + (error || t(status))
         badge.setAttribute('aria-label', badge.dataset.tip)
         if (badge === tipTarget && !tip.hidden) showTooltip(badge)
       }
@@ -831,17 +1774,17 @@
         const status = await request('/v0/management/plugins/cpa-api-key-manager/keeper', manual ? 'POST' : 'GET')
         if (session !== keeperSession) return
         keeperStatus = status
-        if (manual && status.busy) notify('Синхронизация запущена')
+        if (manual && status.busy) notify('started')
       } catch {
         if (session !== keeperSession) return
-        keeperStatus = { error: 'Не удалось получить состояние' }
+        keeperStatus = { error: messages.en.stateError }
       }
       showKeeperState()
       keeperTimer = setTimeout(pollKeeper, keeperStatus.busy ? 1500 : 10000)
     }
     $('#keeper-sync').hidden = !hasKeeper
     $('#keeper-sync').innerHTML = icon('refresh') + 'Keeper'
-    $('#keeper-sync').dataset.tip = 'Синхронизировать подписи с Keeper'
+    $('#keeper-sync').dataset.tipKey = 'syncTip'
     $('#keeper-sync').onclick = () => pollKeeper(true)
 
     const settingsPath = '/v0/management/plugins/cpa-api-key-manager/keeper/settings'
@@ -855,10 +1798,10 @@
       const keep = savedSettings.hasPassword && address.value.trim() === savedSettings.url
       $('#clear-option').hidden = !keep
       if (!keep) clearPassword.checked = false
-      password.placeholder = keep && !clearPassword.checked ? 'Пароль сохранён' : 'Необязательно'
+      password.placeholder = keep && !clearPassword.checked ? t('saved') : t('optional')
       $('#keeper-password-hint').textContent = keep
-        ? 'Оставьте поле пустым, чтобы сохранить текущий пароль.'
-        : 'При смене адреса введите пароль заново. Для открытого доступа оставьте поле пустым.'
+        ? t('keep')
+        : t('reenter')
       $('#keeper-restart').hidden = !savedSettings.restartRequired || !enabled.checked
     }
     function fillSettings(data) {
@@ -906,7 +1849,7 @@
         $('#keeper-sync').hidden = !hasKeeper
         $('#keeper-note').hidden = true
         keeperStatus = {}
-        notify('Настройки сохранены')
+        notify('settingsSaved')
         if (!data.restartRequired) backToKeys()
       })
     }
@@ -917,7 +1860,7 @@
       timer
     function notify(s) {
       clearTimeout(timer)
-      $('#toast').textContent = s
+      setMessage($('#toast'), s)
       $('#toast').hidden = false
       timer = setTimeout(() => ($('#toast').hidden = true), 2400)
     }
@@ -966,14 +1909,14 @@
     window.addEventListener('blur', hideTooltip)
     function render() {
       const q = $('.search input').value.trim().toLowerCase()
-      $('.tabs').innerHTML = ['Все', 'Активные', 'Отключённые']
+      $('.tabs').innerHTML = ['all', 'activeTab', 'offTab']
         .map(
           (t, i) =>
             '<button class="' +
             (filter === i ? 'selected' : '') +
-            '">' +
+            '"><span data-i18n="' +
             t +
-            ' <b>' +
+            '"></span> <b>' +
             items.filter((x) => !i || i === 1 + Number(x.disabled)).length +
             '</b></button>',
         )
@@ -995,35 +1938,37 @@
         el.className = 'row'
         el.innerHTML =
           '<div class="key"><code></code><small></small></div><div class="flex label">' +
-          btn('pen', 'Изменить подпись') +
+          btn('pen', 'edit') +
           '<span></span></div><div class="pill ' +
-          (x.disabled ? 'off">Отключён' : '">Активен') +
+          (x.disabled ? 'off" data-i18n="off">' : '" data-i18n="active">') +
           '</div><div class="actions flex">' +
-          btn('copy', 'Копировать ключ') +
-          btn('power', x.disabled ? 'Включить ключ' : 'Отключить ключ', x.disabled ? 'start' : '') +
-          btn('trash', 'Удалить ключ', 'danger') +
+          btn('copy', 'copy') +
+          btn('power', x.disabled ? 'enable' : 'disable', x.disabled ? 'start' : '') +
+          btn('trash', 'delete', 'danger') +
           '</div>'
         el.querySelector('code').textContent = x.mask
         el.dataset.id = x.id
         el.querySelector('small').textContent = x.id.slice(0, 8)
         const label = el.querySelector('.label'),
           name = label.querySelector('span')
-        name.textContent = x.label || 'Без подписи'
+        if (x.label) name.textContent = x.label
+        else name.dataset.i18n = 'noLabel'
         if (hasKeeper) label.insertAdjacentHTML('beforeend', '<span class="keeper-state" tabindex="0" role="img"></span>')
         if (!x.label) name.className = 'muted'
         const [edit, copy, toggle, del] = el.querySelectorAll('button')
         edit.onclick = () => {
           label.innerHTML =
-            '<input maxlength="160" placeholder="Подпись" aria-label="Подпись">' +
-            btn('ok', 'Сохранить (Enter)', 'start') +
-            btn('close', 'Отменить (Esc)')
+            '<input maxlength="160" data-placeholder="label" data-aria="label">' +
+            btn('ok', 'saveEdit', 'start') +
+            btn('close', 'cancelEdit')
+          translateElements(label)
           const input = label.firstChild
           input.value = x.label
           input.select()
           const save = () =>
             run(async () => {
               await update(x, { label: input.value.trim() })
-              notify(x.label ? 'Подпись сохранена' : 'Подпись удалена')
+              notify(x.label ? 'labelSaved' : 'labelRemoved')
             })
           label.children[1].onclick = save
           label.children[2].onclick = render
@@ -1036,24 +1981,28 @@
         toggle.onclick = () =>
           run(async () => {
             await update(x, { disabled: !x.disabled })
-            notify(x.disabled ? 'Ключ отключён' : 'Ключ включён')
+            notify(x.disabled ? 'disabled' : 'enabled')
           })
         del.onclick = () => openModal(x)
         $('#rows').append(el)
       }
       if (hasKeeper) showKeeperState()
       if (!$('#rows').children.length)
-        $('#rows').innerHTML = '<div class="empty muted">Нет подходящих ключей</div>'
+        $('#rows').innerHTML = '<div class="empty muted" data-i18n="empty"></div>'
+      translateElements($('#tools'))
     }
     function openModal(x) {
-      $('#modalTitle').textContent = x ? 'Удалить ключ?' : 'Создать ключ'
+      setMessage($('#modalTitle'), x ? 'confirm' : 'create')
       $('#confirmDelete').hidden = !x
       $('#createFields').hidden = !!x
       $('#modalError').textContent = ''
-      $('.foot .primary').textContent = x ? 'Удалить ключ' : 'Создать ключ'
+      setMessage($('.foot .primary'), x ? 'delete' : 'create')
       $('.foot .primary').classList.toggle('red', !!x)
       if (x) {
-        $('.summary b').textContent = x.label || 'Без подписи'
+        const name = $('.summary b')
+        delete name.dataset.i18n
+        if (x.label) name.textContent = x.label
+        else setMessage(name, 'noLabel')
         $('.summary code').textContent = x.mask + ' · ' + x.id.slice(0, 8)
       } else {
         const input = $('#value')
@@ -1069,13 +2018,13 @@
           document.querySelectorAll('.meter i').forEach((bar, i) => {
             bar.style.backgroundColor = i < level ? 'var(' + color + ')' : ''
           })
-          $('#strength').textContent = [
-            'Введите ключ или сгенерируйте случайный',
-            'Слабый',
-            'Средний',
-            'Хороший',
-            'Надёжный',
-          ][level]
+          setMessage($('#strength'), [
+            'enterHint',
+            'weak',
+            'fair',
+            'good',
+            'strong',
+          ][level])
         }
         input.oninput()
       }
@@ -1098,15 +2047,15 @@
     let remembered = false
     function showHint(message) {
       $('#rememberOption').hidden = true
-      $('#hint').textContent = message
+      setMessage($('#hint'), message)
       $('#hint').hidden = false
     }
     // Store the encrypted value and its non-exportable key in one transaction.
     function credential(mode, record) {
       return new Promise((resolve, reject) => {
-        const open = indexedDB.open('cpa-key-guard', 1)
+        const open = indexedDB.open('cpa-api-key-manager', 1)
         open.onupgradeneeded = () => open.result.createObjectStore('login')
-        open.onerror = open.onblocked = () => reject(Error('Хранилище браузера недоступно'))
+        open.onerror = open.onblocked = () => reject(Error(messages.en.storageError))
         open.onsuccess = () => {
           const db = open.result
           try {
@@ -1157,12 +2106,12 @@
         try {
           await credential('delete')
         } catch {
-          throw Error('Не удалось удалить сохранённый вход. Очистите данные сайта в браузере.')
+          throw Error(messages.en.logoutError)
         }
         remembered = false
       }
     }
-    const guardPath = '/v0/management/plugins/cpa-api-key-manager/keys'
+    const managerPath = '/v0/management/plugins/cpa-api-key-manager/keys'
     const keysPath = '/v0/management/api-keys'
     async function request(path, method = 'GET', data) {
       const response = await fetch(path, {
@@ -1174,11 +2123,11 @@
       })
       if (response.status === 401 || response.status === 403) {
         await logout()
-        throw Error('CPA отклонил авторизацию. Введите ключ управления заново.')
+        throw Error(messages.en.authError)
       }
       if (!response.ok) {
-        const details = path === guardPath || path === settingsPath ? await response.json().catch(() => ({})) : {}
-        throw Error(details.error || 'Ошибка CPA ' + response.status)
+        const details = path === managerPath || path === settingsPath ? await response.json().catch(() => ({})) : {}
+        throw details.error ? new Error(details.error) : new Error(messages.en.cpaError + ' ' + response.status)
       }
       return response.json()
     }
@@ -1193,14 +2142,15 @@
         await action()
       } catch (e) {
         const destination = dialog.open ? $('#modalError') : $('#error')
-        destination.textContent = e.message || 'Запрос не выполнен'
+        destination.lastError = e
+        destination.textContent = describeError(e)
       } finally {
         busy = false
         document.querySelectorAll('button,input').forEach((e) => (e.disabled = false))
       }
     }
     async function load() {
-      const rows = await request(guardPath)
+      const rows = await request(managerPath)
       items = rows
       $('#login').hidden = true
       $('#tools').hidden = false
@@ -1209,7 +2159,7 @@
       pollKeeper()
     }
     async function update(item, change) {
-      const next = await request(guardPath, 'PUT', { id: item.id, ...change })
+      const next = await request(managerPath, 'PUT', { id: item.id, ...change })
       Object.assign(item, next)
       render()
       if (hasKeeper && 'label' in change) {
@@ -1219,48 +2169,48 @@
     }
     const hex = (bytes) => Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('')
     async function fingerprint(key) {
-      if (!crypto.subtle) throw Error('Для сверки ключа откройте Api Key Manager по HTTPS или на localhost.')
+      if (!crypto.subtle) throw Error(messages.en.verifyError)
       const bytes = new TextEncoder().encode(key.trim())
       return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
     }
     // Resolve against the live CPA list, never the filtered table or a cached row number.
     async function resolveKey(item) {
-      if (!crypto.subtle) throw Error('Для сверки ключа откройте Api Key Manager по HTTPS или на localhost.')
+      if (!crypto.subtle) throw Error(messages.en.verifyError)
       const keys = (await request(keysPath))['api-keys'] || []
       const ids = await Promise.all(keys.map(fingerprint))
       const index = ids.indexOf(item.id)
       if (index < 0 || index !== ids.lastIndexOf(item.id)) {
-        throw Error('Ключ отсутствует или повторяется в CPA. Обновите список и проверьте конфигурацию.')
+        throw Error(messages.en.resolveError)
       }
       return { index, key: keys[index].trim() }
     }
     async function copyKey(item) {
       if (!navigator.clipboard?.writeText)
-        throw Error('Для копирования откройте Api Key Manager по HTTPS или на localhost.')
+        throw Error(messages.en.copyError)
       const { key } = await resolveKey(item)
       try {
         await navigator.clipboard.writeText(key)
       } catch {
-        throw Error('Разрешите браузеру запись в буфер обмена.')
+        throw Error(messages.en.clipboard)
       }
-      notify('Ключ скопирован')
+      notify('copied')
     }
     async function deleteKey(item) {
       const { index } = await resolveKey(item)
       await request(keysPath + '?index=' + index, 'DELETE')
       dialog.close()
       await load()
-      if (items.some((row) => row.id === item.id)) throw Error('CPA не подтвердил удаление. Обновите список.')
-      notify('Ключ удалён')
+      if (items.some((row) => row.id === item.id)) throw Error(messages.en.deleteError)
+      notify('deleted')
     }
     async function createKey() {
       const key = $('#value').value.trim(),
         label = $('#name').value.trim()
-      if (!key) throw Error('Введите или сгенерируйте ключ.')
-      if (/[\x00-\x1f\x7f]/.test(key)) throw Error('Уберите управляющие символы из ключа.')
+      if (!key) throw Error(messages.en.missing)
+      if (/[\x00-\x1f\x7f]/.test(key)) throw Error(messages.en.controls)
       const id = await fingerprint(key)
-      const current = await request(guardPath)
-      if (current.some((row) => row.id === id)) throw Error('Такой ключ уже есть в CPA.')
+      const current = await request(managerPath)
+      if (current.some((row) => row.id === id)) throw Error(messages.en.duplicate)
       // CPA appends an unknown old value. An identical replacement cannot overwrite another key.
       await request(keysPath, 'PATCH', { old: key, new: key })
       dialog.close()
@@ -1269,19 +2219,19 @@
       try {
         await load()
       } catch (e) {
-        throw Error('CPA принял ключ, но список не обновился. ' + e.message)
+        throw new Error(messages.en.reloadError, { cause: e })
       }
       const item = items.find((row) => row.id === id)
-      if (!item) throw Error('Ключ не найден после сохранения. Обновите список и проверьте конфигурацию CPA.')
+      if (!item) throw Error(messages.en.createError)
       if (label) {
         try {
           await update(item, { label })
         } catch (e) {
-          throw Error('Ключ создан, но подпись не сохранена. ' + e.message)
+          throw new Error(messages.en.labelError, { cause: e })
         }
       }
       $('#rows [data-id="' + id + '"]')?.scrollIntoView({ block: 'nearest' })
-      notify(item.disabled ? 'Ключ добавлен с прежней блокировкой' : 'Ключ создан')
+      notify(item.disabled ? 'blocked' : 'created')
     }
     $('#login').onsubmit = (e) => {
       e.preventDefault()
@@ -1293,7 +2243,7 @@
           try {
             await saveLogin()
           } catch {
-            throw Error('Вход выполнен, но браузер не смог сохранить ключ.')
+            throw Error(messages.en.saveLoginError)
           }
         } else if (remembered) {
           await credential('delete')
@@ -1305,14 +2255,14 @@
     $('#logout').onclick = () => run(logout)
     async function restoreLogin() {
       if (!window.isSecureContext || !crypto.subtle) {
-        showHint('Для запоминания входа откройте страницу по HTTPS или на localhost.')
+        showHint('secureLogin')
         return
       }
       let saved
       try {
         saved = await credential('get')
       } catch {
-        showHint('Браузер не разрешил сохранять вход.')
+        showHint('denied')
         return
       }
       $('#rememberOption').hidden = false
@@ -1327,10 +2277,26 @@
         token = new TextDecoder().decode(bytes)
       } catch {
         await logout()
-        throw Error('Не удалось восстановить вход. Введите ключ заново.')
+        throw Error(messages.en.restoreError)
       }
       await load()
     }
+    language.value = storedLanguage(preference)
+    language.onchange = () => {
+      try {
+        if (language.value) localStorage.setItem(preference, language.value)
+        else localStorage.removeItem(preference)
+      } catch {
+        // A manual selection still works for the current page.
+      }
+      applyLanguage()
+    }
+    window.addEventListener('storage', ({ key }) => {
+      if (key === preference || key === null) language.value = storedLanguage(preference)
+      if (key === panelLanguage || key === preference || key === null) applyLanguage()
+    })
+    window.addEventListener('languagechange', applyLanguage)
+    applyLanguage()
     run(restoreLogin)
   </script>
 </html>

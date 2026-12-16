@@ -177,7 +177,7 @@ func (k *keeperSync) run(ctx context.Context, g *guard) {
 		}
 		if !maps.Equal(saved, s.Links) {
 			if saveJSON(k.file, s.keeperCache) != nil {
-				err = errors.New("Не удалось сохранить связи Keeper")
+				err = errors.New("Could not save Keeper mappings")
 			} else {
 				saved = maps.Clone(s.Links)
 			}
@@ -196,7 +196,7 @@ func (k *keeperSync) run(ctx context.Context, g *guard) {
 
 func (s *syncState) sync(ctx context.Context, c *keeperClient, labels, states map[string]string) error {
 	if labels == nil {
-		return errors.New("Не удалось прочитать подписи Api Key Manager")
+		return errors.New("Could not read Api Key Manager labels")
 	}
 	aliases, err := c.identities(ctx)
 	if err != nil {

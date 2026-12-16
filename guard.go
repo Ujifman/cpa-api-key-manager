@@ -193,7 +193,7 @@ func (g *guard) manage(r managementRequest) managementResponse {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if !g.refresh() {
-		return apiError(503, "Проверьте конфигурацию CPA и файл состояния")
+		return apiError(503, "Check the CPA configuration and state file")
 	}
 	switch r.Method {
 	case "GET":
@@ -207,16 +207,16 @@ func (g *guard) manage(r managementRequest) managementResponse {
 		dec := json.NewDecoder(bytes.NewReader(r.Body))
 		dec.DisallowUnknownFields()
 		if !json.Valid(r.Body) || dec.Decode(&patch) != nil || (patch.Disabled == nil) == (patch.Label == nil) {
-			return apiError(400, "Измените одно поле")
+			return apiError(400, "Change one field at a time")
 		}
 		if _, ok := g.keys[patch.ID]; !ok {
-			return apiError(404, "Ключ не найден")
+			return apiError(404, "Key not found")
 		}
 		p := g.policies[patch.ID]
 		if patch.Label != nil {
 			p.Label = strings.TrimSpace(*patch.Label)
 			if len([]rune(p.Label)) > 160 {
-				return apiError(400, "Подпись длиннее 160 символов")
+				return apiError(400, "Label exceeds 160 characters")
 			}
 		} else {
 			p.Disabled = *patch.Disabled
@@ -228,13 +228,13 @@ func (g *guard) manage(r managementRequest) managementResponse {
 			next[patch.ID] = p
 		}
 		if g.save(next) != nil {
-			return apiError(500, "Не удалось сохранить изменения")
+			return apiError(500, "Could not save changes")
 		}
 		if k := g.keeper.Load(); patch.Label != nil && k != nil {
 			k.schedule()
 		}
 		return apiJSON(200, entry{patch.ID, g.keys[patch.ID], p})
 	default:
-		return apiError(405, "Недопустимый метод")
+		return apiError(405, "Method not allowed")
 	}
 }

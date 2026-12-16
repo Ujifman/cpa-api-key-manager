@@ -1,40 +1,47 @@
 #!/usr/bin/env bash
-# Установка из каталога с install.sh и cpa-api-key-manager.so на Linux amd64.
+# Install from a directory containing install.sh and cpa-api-key-manager.so on Linux amd64 or arm64.
 set -euo pipefail
 umask 077
 
-fail() { echo "Ошибка: $*" >&2; exit 1; }
-[[ $EUID == 0 ]] || fail 'Запустите sudo bash install.sh'
-[[ $(uname -sm) == 'Linux x86_64' ]] || fail 'Нужен Linux amd64'
+fail() { echo "Error: $*" >&2; exit 1; }
+[[ $EUID == 0 ]] || fail 'Run sudo bash install.sh'
+case "$(uname -sm)" in
+    "Linux x86_64") arch=amd64 ;;
+    "Linux aarch64"|"Linux arm64") arch=arm64 ;;
+    *) fail 'Linux amd64 or arm64 is required' ;;
+esac
 lib=$(dirname "$(realpath "$0")")/cpa-api-key-manager.so
-[[ -s $lib ]] || fail "Рядом со скриптом нужен cpa-api-key-manager.so"
-python3 -I -c 'import yaml' 2>/dev/null || fail 'Нужны python3 и python3-yaml'
-exec 9>/run/lock/cpa-key-guard.lock
-flock -n 9 || fail 'Установка уже выполняется'
+[[ -s $lib ]] || fail "Missing library beside the installer: cpa-api-key-manager.so"
+python3 -I -c 'import yaml' 2>/dev/null || fail 'Install python3 and python3-yaml'
+exec 9>/run/lock/cpa-api-key-manager.lock
+flock -n 9 || fail 'Another installation is in progress'
 
 unit=${1:-cpa.service}
-[[ $unit =~ ^[a-zA-Z0-9_][a-zA-Z0-9_@.-]*\.service$ ]] || fail 'Укажите имя службы с .service'
+[[ $unit =~ ^[a-zA-Z0-9_][a-zA-Z0-9_@.-]*\.service$ ]] || fail 'Specify a service name ending in .service'
 main_pid() { systemctl show "$unit" -p MainPID --value; }
 pid=$(main_pid)
-[[ $pid =~ ^[1-9][0-9]*$ ]] || fail "Сначала запустите $unit"
+[[ $pid =~ ^[1-9][0-9]*$ ]] || fail "Start this service first: $unit"
 cwd=$(readlink -e "/proc/$pid/cwd")
 owner=$(stat -c '%u:%g' "/proc/$pid")
-drop=/etc/systemd/system/$unit.d/90-key-guard.conf
+drop=/etc/systemd/system/$unit.d/90-api-key-manager.conf
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 
-# Не выводим ключи и содержимое YAML.
-python3 -I - "$pid" "$cwd" "$tmp" "$lib" <<'PY'
+# Keep keys and YAML content out of the console.
+python3 -I - "$pid" "$cwd" "$tmp" "$lib" "$arch" <<'PY'
 import os, sys
 from pathlib import Path
 import yaml
 
 proc = Path('/proc') / sys.argv[1]
-cwd, tmp, lib = map(Path, sys.argv[2:])
+cwd, tmp, lib = map(Path, sys.argv[2:5])
+arch = sys.argv[5]
+machine = {"amd64": 62, "arm64": 183}[arch]
 binary = lib.read_bytes()
-if not (binary.startswith(b'\x7fELF\x02\x01') and binary[16:20] == b'\x03\x00\x3e\x00'
-        and b'CPA_KEY_GUARD_DATA' in binary):
-    sys.exit('Нужна библиотека Api Key Manager для Linux amd64 с поддержкой CPA_KEY_GUARD_DATA.')
+if not (binary.startswith(b'\x7fELF\x02\x01') and binary[16:18] == b'\x03\x00'
+        and int.from_bytes(binary[18:20], "little") == machine
+        and b'CPA_API_KEY_MANAGER_DATA_DIR' in binary):
+    sys.exit(f'Expected an Api Key Manager library for Linux {arch} with CPA_API_KEY_MANAGER_DATA_DIR support.')
 args = (proc / 'cmdline').read_bytes().decode().split('\0')
 config = 'config.yaml'
 for i, arg in enumerate(args):
@@ -43,26 +50,21 @@ for i, arg in enumerate(args):
         config = value if sep else args[i+1]
 config = (cwd / config).resolve(strict=True)
 env = dict(s.split('=', 1) for s in (proc / 'environ').read_bytes().decode().split('\0') if '=' in s)
-data = env.get('CPA_KEY_GUARD_DATA') or env.get('KEY_GUARD_DATA_DIR')
-if not data:
-    # При ручной установке плагин мог уже записать данные без переменных окружения.
-    legacy = cwd / 'plugins/data/key-guard'
-    files = ('state.json', 'keeper-settings.json', 'keeper.json')
-    data = legacy if any((legacy / name).exists() for name in files) else '/opt/cpa/plugins/data/key-guard'
+data = env.get('CPA_API_KEY_MANAGER_DATA_DIR') or 'plugins/data/api-key-manager'
 
 def parse(text):
     try:
         return yaml.safe_load(text), yaml.compose(text)
     except yaml.YAMLError:
-        sys.exit('Не удалось разобрать YAML. Конфигурация не изменена.')
+        sys.exit('Could not parse YAML. Configuration unchanged.')
 
-# Для обычных секций меняем только флаги и добавляем недостающие строки.
-def enable(text, path, enabled=True):
+# Preserve formatting when inserting missing keys or updating flags.
+def enable(text, path):
     cfg, node = parse(text)
     target = cfg
     for i, name in enumerate(path):
         if not isinstance(target, dict):
-            sys.exit('Ожидался словарь в секции plugins.')
+            sys.exit('Expected a mapping in plugins.')
         if name not in target:
             new = True
             for key in reversed(path[i+1:]):
@@ -78,20 +80,20 @@ def enable(text, path, enabled=True):
             break
         matches = [v for k, v in node.value if k.value == name]
         if len(matches) != 1:
-            sys.exit('Проверьте дубликаты и YAML-ссылки в секции plugins.')
+            sys.exit('Check duplicate keys and YAML aliases in plugins.')
         node = matches[0]
         if i == len(path)-1:
-            if target[name] is enabled:
+            if target[name] is True:
                 return text
             if not isinstance(target[name], bool):
-                sys.exit('Флаг enabled должен иметь значение true или false.')
-            target[name] = enabled
-            start, end, insert = node.start_mark.index, node.end_mark.index, str(enabled).lower()
+                sys.exit('The enabled flag must be true or false.')
+            target[name] = True
+            start, end, insert = node.start_mark.index, node.end_mark.index, 'true'
             break
         target = target[name]
     result = text[:start] + insert + text[end:]
     if parse(result)[0] != cfg:
-        sys.exit('Небезопасное изменение YAML. Проверьте конфигурацию вручную.')
+        sys.exit('Unsafe YAML change. Check the configuration manually.')
     return result
 
 source = config.read_bytes()
@@ -100,72 +102,65 @@ text = source.decode()
 cfg, _ = parse(text)
 keys = cfg.get('access', {}).get('api-keys', cfg.get('api-keys'))
 if not isinstance(keys, list) or not any(isinstance(k, str) and k.strip() for k in keys):
-    sys.exit('Не найден список клиентских ключей CPA.')
+    sys.exit('No CPA client keys found.')
 text = enable(text, ['plugins', 'enabled'])
-old = cfg.get('plugins', {}).get('configs', {}).get('key-guard')
-if isinstance(old, dict) and old.get('enabled') is True:
-    text = enable(text, ['plugins', 'configs', 'key-guard', 'enabled'], False)
 text = enable(text, ['plugins', 'configs', 'cpa-api-key-manager', 'enabled'])
 plugins = cfg.get('plugins', {}).get('dir') or 'plugins'
 (tmp / 'new').write_text(text)
 for name, path in [('config', config), ('plugins', cwd / plugins), ('data', cwd / data)]:
     if any(ord(c) < 32 for c in str(path)):
-        sys.exit('Недопустимый путь.')
+        sys.exit('Invalid path.')
     (tmp / name).write_text(os.path.abspath(path))
 PY
 
 config=$(<"$tmp/config")
-dest=$(<"$tmp/plugins")/linux/amd64/cpa-api-key-manager.so
-previous=${dest%/*}/key-guard.so
-[[ ! -L $previous ]] || fail 'Старая библиотека является символической ссылкой'
-if [[ -f $previous ]]; then
-    echo "При обновлении $previous будет перенесён в резервную копию. Новые запросы попадут в отдельную группу Keeper."
-fi
+dest=$(<"$tmp/plugins")/linux/$arch/cpa-api-key-manager.so
 default=$(<"$tmp/data")
-echo "Служба: $unit, конфигурация: $config"
-echo "Библиотека: $dest"
-printf 'Каталог данных CPA_KEY_GUARD_DATA [Enter — %s]: ' "$default"
+echo "Service: $unit, configuration: $config"
+echo "Library: $dest"
+printf 'Data directory CPA_API_KEY_MANAGER_DATA_DIR [Enter — %s]: ' "$default"
 read -r data
 data=${data:-$default}
-[[ $data == /* ]] || fail 'Введите абсолютный путь'
+[[ $data == /* ]] || fail 'Enter an absolute path'
 data=$(realpath -ms -- "$data")
-echo "Каталог данных: $data"
+echo "Data directory: $data"
 for path in "$data" "$config"; do
-    [[ $path != *[[:cntrl:]]* && $path != *'"'* && $path != *'\'* ]] || fail 'Недопустимые символы пути'
+    [[ $path != *[[:cntrl:]]* && $path != *'"'* && $path != *'\'* ]] || fail 'Unsupported characters in path'
 done
-if [[ -f $default/state.json && $default != "$data" && ! $default -ef $data ]]; then
-    fail "В $default уже есть state.json. Сохраните прежний путь или перенесите состояние при остановленной службе."
-fi
+for file in state.json keeper.json keeper-settings.json; do
+    if [[ -f $default/$file && $default != "$data" && ! $default -ef $data ]]; then
+        fail "Found existing data in $default: $file. Keep this path or migrate data while the service is stopped."
+    fi
+done
 if [[ -e $data/state.json ]]; then
     python3 -I -c 'import json, sys
 with open(sys.argv[1]) as f:
     sys.exit(not isinstance(json.load(f), dict))' "$data/state.json" 2>/dev/null ||
-        fail "Проверьте содержимое $data/state.json"
+        fail "Check the contents of $data/state.json"
 fi
-[[ ! -L $dest && ! -L $drop ]] || fail 'Целевой файл является символической ссылкой'
+[[ ! -L $dest && ! -L $drop ]] || fail 'Destination is a symlink'
 if [[ -e $drop ]]; then
-    grep -Fxq -e '# Managed by Key Guard' -e '# Managed by Api Key Manager' "$drop" || fail "Файл $drop создан вручную"
+    grep -Fxq '# Managed by Api Key Manager' "$drop" || fail "Refusing to overwrite custom file $drop"
 fi
 cat >"$tmp/env" <<EOF
 # Managed by Api Key Manager
 [Service]
-Environment="KEY_GUARD_CONFIG=${config//%/%%}"
-Environment="CPA_KEY_GUARD_DATA=${data//%/%%}"
+Environment="CPA_API_KEY_MANAGER_CONFIG=${config//%/%%}"
+Environment="CPA_API_KEY_MANAGER_DATA_DIR=${data//%/%%}"
 EOF
 
-echo 'Api Key Manager станет единственным провайдером клиентской авторизации.'
-printf 'Установить и перезапустить %s? [y/N] ' "$unit"
+echo 'Api Key Manager will become the exclusive client authentication provider.'
+printf 'Install and restart %s? [y/N] ' "$unit"
 read -r answer
 [[ $answer =~ ^([Yy]|[Дд]|yes|да)$ ]] || exit 0
-[[ $(main_pid) == "$pid" ]] || fail 'Процесс CPA сменился. Запустите установку заново.'
-cmp -s "$config" "$tmp/original" || fail 'Конфигурация изменилась. Повторите установку.'
+[[ $(main_pid) == "$pid" ]] || fail 'CPA process changed. Run the installer again.'
+cmp -s "$config" "$tmp/original" || fail 'Configuration changed. Run the installer again.'
 mkdir -p /var/backups
-backup=$(mktemp -d /var/backups/key-guard.XXXXXXXX)
-echo "Резервная копия: $backup"
+backup=$(mktemp -d /var/backups/api-key-manager.XXXXXXXX)
+echo "Backup: $backup"
 cp -a -- "$config" "$backup/config.yaml"
 [[ ! -e $dest ]] || cp -a -- "$dest" "$backup/cpa-api-key-manager.so"
-[[ ! -f $previous ]] || cp -a -- "$previous" "$backup/key-guard.so"
-[[ ! -e $drop ]] || cp -a -- "$drop" "$backup/90-key-guard.conf"
+[[ ! -e $drop ]] || cp -a -- "$drop" "$backup/90-api-key-manager.conf"
 printf '%s\n' "$config" "$dest" "$drop" "$data" >"$backup/paths"
 (umask 022; mkdir -p -- "$(dirname "$dest")" "$(dirname "$drop")")
 if [[ ! -d $data ]]; then
@@ -175,16 +170,15 @@ if [[ ! -d $data ]]; then
 fi
 if [[ ${owner%:*} != 0 ]]; then
     runuser -u "$(id -nu "${owner%:*}")" -- test -w "$data" ||
-        fail "У службы нет доступа на запись в $data"
+        fail "Service cannot write to $data"
 fi
 
 rollback() {
     trap - EXIT INT TERM
     set +e
-    echo "Установка прервана, восстанавливаю файлы из $backup" >&2
+    echo "Installation interrupted. Restoring files from $backup" >&2
     systemctl stop "$unit"
     cp -a -- "$backup/config.yaml" "$config"
-    if [[ -f $backup/key-guard.so ]]; then cp -a -- "$backup/key-guard.so" "$previous"; fi
     for file in "$dest" "$drop"; do
         if [[ -f $backup/${file##*/} ]]; then
             cp -a -- "$backup/${file##*/}" "$file"
@@ -192,7 +186,7 @@ rollback() {
             rm -f -- "$file"
         fi
     done
-    systemctl daemon-reload && systemctl start "$unit" || echo "Проверьте $unit вручную!" >&2
+    systemctl daemon-reload && systemctl start "$unit" || echo "Check $unit manually!" >&2
     rm -rf -- "$tmp"
     exit 1
 }
@@ -200,13 +194,9 @@ trap 'exit 1' INT TERM
 trap 'systemctl start "$unit"; rm -rf -- "$tmp"' EXIT
 systemctl stop "$unit"
 if ! cmp -s "$config" "$tmp/original"; then
-    fail 'CPA изменил конфигурацию при остановке. Повторите установку.'
+    fail 'CPA changed its configuration during shutdown. Run the installer again.'
 fi
 trap rollback EXIT
-if [[ -f $backup/key-guard.so ]]; then
-    cmp -s "$previous" "$backup/key-guard.so" || fail 'Старая библиотека изменилась'
-    rm -- "$previous"
-fi
 cmp -s "$tmp/new" "$config" || cat "$tmp/new" >"$config"
 [[ $lib -ef $dest ]] || install -m 0644 "$lib" "$dest"
 install -m 0644 "$tmp/env" "$drop"
@@ -216,13 +206,13 @@ hash=$(sha256sum <"$lib")
 for i in {1..30}; do
     pid=$(main_pid)
     if [[ $pid != 0 ]] && grep -Fq "cliproxy-plugin-cpa-api-key-manager-${hash:0:32}.so" "/proc/$pid/maps" 2>/dev/null &&
-        grep -Fzxq "CPA_KEY_GUARD_DATA=$data" "/proc/$pid/environ" &&
-        grep -Fzxq "KEY_GUARD_CONFIG=$config" "/proc/$pid/environ"; then
+        grep -Fzxq "CPA_API_KEY_MANAGER_DATA_DIR=$data" "/proc/$pid/environ" &&
+        grep -Fzxq "CPA_API_KEY_MANAGER_CONFIG=$config" "/proc/$pid/environ"; then
         trap 'rm -rf -- "$tmp"' EXIT
-        echo "Api Key Manager загружен. Состояние: $data/state.json"
-        echo 'Откройте вкладку Api Key Manager и проверьте доступ тестовым ключом.'
+        echo "Api Key Manager loaded. State: $data/state.json"
+        echo 'Open Api Key Manager and check access with a test key.'
         exit 0
     fi
     sleep 1
 done
-fail 'CPA не загрузил ожидаемую библиотеку или переменные окружения'
+fail 'CPA did not load the expected library or environment variables'

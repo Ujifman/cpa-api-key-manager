@@ -1,104 +1,150 @@
 # cpa-api-key-manager Specification
+
 ## Purpose
-Администратор управляет доступом и подписями штатных ключей CPA без повторной выдачи секретов.
+
+Administrators can manage access and labels for native CPA keys without reissuing secrets.
 
 ## Requirements
-### Requirement: Приостановка доступа
-Плагин MUST отклонять новые защищённые запросы с отключённым ключом для каждого штатного способа передачи.
-#### Scenario: Блокировка и возврат
-- **WHEN** оператор отключает ключ и перезапускает CPA
-- **THEN** этот ключ отклоняется до ручного включения, остальные действующие ключи работают
-#### Scenario: Удаление
-- **WHEN** ключ исчез из access.api-keys
-- **THEN** подпись и прежнее состояние не дают ему доступа
 
-### Requirement: Серверные подписи
-Плагин MUST разрешать администратору задать, изменить и очистить подпись независимо от статуса ключа.
-#### Scenario: Другой браузер
-- **WHEN** оператор открывает вкладку после сохранения подписи и рестарта
-- **THEN** видны подпись и маска ключа без полного секрета
-#### Scenario: Ошибка сохранения
-- **WHEN** запись включения завершилась ошибкой
-- **THEN** ключ остаётся заблокированным и оператор получает ошибку
+### Requirement: Suspending access
 
-### Requirement: Каталог состояния
-Плагин MUST выбирать первый непустой путь из `CPA_KEY_GUARD_DATA`, `KEY_GUARD_DATA_DIR` и `plugins/data/key-guard`.
-#### Scenario: Явный путь
-- **WHEN** заданы обе переменные
-- **THEN** плагин читает и сохраняет `state.json` в `CPA_KEY_GUARD_DATA`
+The plugin MUST reject new protected requests using a disabled key through every native key transport.
 
-### Requirement: Установка в работающую службу CPA
-Установщик MUST принимать библиотеку рядом со скриптом, показывать каталог данных и запрашивать подтверждение перезапуска службы.
-#### Scenario: Выбор предлагаемого каталога
-- **WHEN** у службы нет настроенного пути и в прежнем каталоге плагина нет данных
-- **THEN** установщик предлагает `/opt/cpa/plugins/data/key-guard`
-#### Scenario: Обновление
-- **WHEN** у службы задан путь к данным или плагин уже сохранил данные в прежнем каталоге без переменных окружения
-- **THEN** установщик предлагает действующий путь
-#### Scenario: Пустой ввод
-- **WHEN** оператор нажимает Enter при выборе каталога и подтверждает установку
-- **THEN** служба получает показанный путь, настройки других плагинов сохраняются
-#### Scenario: Переход с Key Guard
-- **WHEN** оператор обновляет Key Guard до Api Key Manager через установщик
-- **THEN** CPA загружает только cpa-api-key-manager вместо key-guard, прежние подписи и блокировки сохраняются
-#### Scenario: Ошибка запуска
-- **WHEN** служба не запускается после установки
-- **THEN** установщик восстанавливает прежние файлы и повторяет запуск службы
+#### Scenario: Blocking and restoring access
+- **WHEN** the operator disables a key and restarts CPA
+- **THEN** the plugin rejects the key until the operator explicitly enables it again and other valid keys continue to work
 
-### Requirement: Запоминание входа в браузере
-Вкладка MUST сохранять ключ управления только по выбору пользователя в защищённом контексте после успешного входа.
-#### Scenario: Повторное открытие
-- **WHEN** пользователь выбрал запоминание и снова открывает вкладку в том же профиле браузера
-- **THEN** вкладка получает список ключей без повторного ввода ключа управления
-#### Scenario: Завершение входа
-- **WHEN** пользователь нажимает «Выйти» или CPA отклоняет авторизацию с HTTP 401 или 403
-- **THEN** сохранённый ключ удаляется и вкладка предлагает ручной вход
+#### Scenario: Removal
+- **WHEN** a key disappears from `access.api-keys`
+- **THEN** its label and previous state grant no access
 
-### Requirement: Управление клиентскими ключами
-Вкладка MUST использовать Management API CPA для создания, копирования и удаления ключей. Обычный список показывает только маски и короткие отпечатки.
-#### Scenario: Создание ключа
-- **WHEN** администратор вводит или генерирует новый ключ и указывает необязательную подпись
-- **THEN** ключ добавляется в CPA без замены других ключей, повторное добавление отклоняется
-#### Scenario: Копирование и удаление в отфильтрованном списке
-- **WHEN** администратор нажимает копирование или подтверждает удаление
-- **THEN** вкладка сверяет полный SHA-256 с актуальным списком CPA и выполняет действие только для однозначно найденной записи
-#### Scenario: Правка подписи
-- **WHEN** администратор нажимает карандаш перед подписью
-- **THEN** открывается поле редактирования, Enter сохраняет изменение, Esc отменяет
+### Requirement: Server-side labels
 
-### Requirement: Тема панели CPA
-Встроенная вкладка MUST применять активную тему и цвета панели CPA при доступе к родительскому документу.
-#### Scenario: Смена темы
-- **WHEN** панель меняет светлую, белую или тёмную тему вручную или автоматически
-- **THEN** вкладка обновляет палитру без перезагрузки, сохраняя открытый диалог и введённые данные
-#### Scenario: Автономное открытие
-- **WHEN** вкладка открыта отдельно или браузер ограничивает доступ к родительскому документу
-- **THEN** Api Key Manager использует системную цветовую схему и реагирует на её изменения
+The plugin MUST let administrators set, change and clear labels regardless of key status.
 
-### Requirement: Необязательная синхронизация подписей с Keeper
-Api Key Manager MUST сохранять автономную авторизацию и управление ключами независимо от доступности Keeper.
+#### Scenario: Another browser
+- **WHEN** the operator saves a label, restarts CPA and opens the tab in another browser
+- **THEN** the tab shows the label and masked key without revealing the full secret
 
-#### Scenario: Интеграция отключена
-- **WHEN** плагин запускается с выключенной синхронизацией или без настроек Keeper и переменной CPA_KEY_GUARD_KEEPER_URL
-- **THEN** нет подписки на статистику, фоновых запросов и индикаторов синхронизации в списке ключей
+#### Scenario: Failed save
+- **WHEN** the plugin fails to persist an attempt to enable a key
+- **THEN** the key stays blocked and the operator receives an error
 
-#### Scenario: Настройка через панель
-- **WHEN** администратор открывает отдельный экран настроек Keeper
-- **THEN** он может включить или выключить интеграцию, изменить адрес, заменить или удалить пароль без вопросов установщика
-- **AND** настройки сохраняются на сервере и интерфейс сообщает, когда для подключения требуется перезапуск CPA
+### Requirement: State directory
 
-#### Scenario: Защита пароля
-- **WHEN** администратор открывает сохранённые настройки или меняет адрес Keeper
-- **THEN** API не возвращает пароль и плагин не передаёт старый пароль по новому адресу
+The plugin MUST use `CPA_API_KEY_MANAGER_DATA_DIR` when set and otherwise use `plugins/data/api-key-manager` relative to the CPA working directory.
 
-#### Scenario: Отказ Keeper
-- **WHEN** Keeper не отвечает или отклоняет вход
-- **THEN** плагин показывает ошибку синхронизации, продолжает проверять доступ и сохранять локальные изменения без ожидания Keeper
+#### Scenario: Explicit path
+- **WHEN** the data directory environment variable is set
+- **THEN** the plugin reads and saves `state.json` in `CPA_API_KEY_MANAGER_DATA_DIR`
 
-#### Scenario: Привязка и обновление
-- **WHEN** идентификатор выполнения однозначно связывает ключ с записью Api Key Manager в Keeper
-- **THEN** плагин в фоне записывает, обновляет или очищает свою подпись и позволяет повторить проверку вручную
+### Requirement: Linux release archives
 
-#### Scenario: Защита существующих подписей
-- **WHEN** соответствие неоднозначно или в Keeper задана другая ручная подпись
-- **THEN** плагин оставляет запись Keeper без изменений
+Each release MUST provide separate ZIP archives for Linux `amd64` and `arm64`.
+
+#### Scenario: Tagged release
+- **WHEN** the release workflow builds a valid version tag
+- **THEN** the plugin reports the version from the tag
+- **AND** each archive contains the shared library for its target architecture and `install.sh` in the same directory
+
+### Requirement: Installation into a running CPA service
+
+The installer MUST accept the library next to the script, display the data directory and request confirmation before restarting the service.
+
+#### Scenario: Suggested directory
+- **WHEN** the service has no configured path
+- **THEN** the installer suggests `plugins/data/api-key-manager`
+
+#### Scenario: Upgrade
+- **WHEN** the service specifies a data path
+- **THEN** the installer suggests the current path
+
+#### Scenario: Empty input
+- **WHEN** the operator presses Enter at the directory prompt and confirms installation
+- **THEN** the service receives the displayed path and other plugins keep their settings
+
+#### Scenario: Startup failure
+- **WHEN** the service fails to start after installation
+- **THEN** the installer restores the previous files and retries service startup
+
+### Requirement: Remembering browser sign-in
+
+The tab MUST persist the management key only after a successful sign-in in a secure context and only if the user opts in.
+
+#### Scenario: Reopening the tab
+- **WHEN** the user chooses to remember sign-in and reopens the tab in the same browser profile
+- **THEN** the tab retrieves the key list without prompting for the management key again
+
+#### Scenario: Ending a session
+- **WHEN** the user signs out or CPA rejects authorization with HTTP 401 or 403
+- **THEN** the tab removes the saved key and prompts for manual sign-in
+
+### Requirement: Client key management
+
+The tab MUST use the CPA Management API to create, copy and delete keys. The regular list shows only masked keys and short fingerprints.
+
+#### Scenario: Creating a key
+- **WHEN** the administrator enters or generates a new key and optionally supplies a label
+- **THEN** CPA adds the key without replacing other keys and rejects duplicates
+
+#### Scenario: Copying or deleting in a filtered list
+- **WHEN** the administrator clicks Copy or confirms deletion
+- **THEN** the tab checks the full SHA-256 digest against the current CPA list and acts only on a unique match
+
+#### Scenario: Editing a label
+- **WHEN** the administrator clicks the pencil before the label
+- **THEN** an editor opens, Enter saves the change and Escape cancels it
+
+### Requirement: Interface languages
+
+The interface MUST support Simplified Chinese (`zh-CN`), Traditional Chinese (`zh-TW`), English (`en`), Russian (`ru`), Vietnamese (`vi`), Korean (`ko`) and Turkish (`tr`).
+
+#### Scenario: Automatic language selection
+- **WHEN** the administrator uses automatic language selection
+- **THEN** the interface follows the CPA language when available and otherwise uses the browser language
+- **AND** English is the fallback when no supported language matches
+
+#### Scenario: Manual selection
+- **WHEN** the administrator selects a supported language
+- **THEN** the interface displays its controls and messages in that language
+
+### Requirement: CPA panel theme
+
+The embedded tab MUST use the current CPA panel theme and colors whenever it can access the parent document.
+
+#### Scenario: Theme change
+- **WHEN** the panel switches between light, white and dark themes manually or automatically
+- **THEN** the tab updates its palette without reloading and preserves open dialogs and entered data
+
+#### Scenario: Standalone mode
+- **WHEN** the user opens the tab separately or the browser restricts access to the parent document
+- **THEN** Api Key Manager follows the system color scheme and responds to changes
+
+### Requirement: Optional Keeper label synchronization
+
+Api Key Manager MUST keep authorization and key management available independently of Keeper.
+
+#### Scenario: Integration disabled
+- **WHEN** the plugin starts with synchronization disabled or with neither Keeper settings nor `CPA_API_KEY_MANAGER_KEEPER_URL`
+- **THEN** there is no statistics subscription, no background traffic to Keeper and no synchronization indicator in the key list
+
+#### Scenario: Panel configuration
+- **WHEN** the administrator opens the separate Keeper settings screen
+- **THEN** the administrator can switch the integration on or off, change the address and replace or remove the password without installer prompts
+- **AND** the server saves settings and the interface indicates when connecting requires a CPA restart
+
+#### Scenario: Password protection
+- **WHEN** the administrator opens saved settings or changes the Keeper address
+- **THEN** the API never returns the password and the plugin never forwards the previous password to a new address
+
+#### Scenario: Keeper failure
+- **WHEN** Keeper times out or rejects sign-in
+- **THEN** the plugin indicates a synchronization error and continues checking access and saving local changes without waiting for Keeper
+
+#### Scenario: Matching and updating
+- **WHEN** the execution identifier uniquely matches a key to an Api Key Manager entry in Keeper
+- **THEN** the plugin writes, updates or clears its own label in the background and allows manual rechecking
+
+#### Scenario: Protecting existing labels
+- **WHEN** the match is ambiguous or Keeper contains a different manually assigned label
+- **THEN** the plugin leaves the Keeper entry unchanged

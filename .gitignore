@@ -1,7 +1,22 @@
 /dist/
 /plugins/
 /config.yaml
+# Local Go executables
+/cpa-*
+!/cpa-*.*
+!/cpa-*/
 *.so
 *.h
-/cpa-key-guard
-/cpa-api-key-manager
+*.exe
+.env
+.env.*
+/config.yml
+/auth/
+/state.json
+/keeper*.json
+/auths/
+/logs/
+*.log
+*.pem
+*.key
+/node_modules/

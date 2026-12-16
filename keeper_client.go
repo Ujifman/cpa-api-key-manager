@@ -29,7 +29,7 @@ func newKeeperClient(base string) (*keeperClient, error) {
 	u, err := url.Parse(base)
 	if err != nil || u.Hostname() == "" || u.User != nil || u.ForceQuery || u.RawQuery != "" || u.Fragment != "" ||
 		!(u.Scheme == "https" || u.Scheme == "http" && (u.Hostname() == "localhost" || net.ParseIP(u.Hostname()).IsLoopback())) {
-		return nil, errors.New("Укажите URL Keeper с HTTPS или локальный HTTP")
+		return nil, errors.New("Use HTTPS or local HTTP for Keeper")
 	}
 	jar, _ := cookiejar.New(nil)
 	return &keeperClient{base: strings.TrimRight(base, "/") + "/api/v1", http: &http.Client{
@@ -37,7 +37,7 @@ func newKeeperClient(base string) (*keeperClient, error) {
 	}}, nil
 }
 
-var errLogin = errors.New("Проверьте пароль Keeper")
+var errLogin = errors.New("Check the Keeper password")
 
 // Never include remote response bodies, credentials or URLs in management errors.
 func (c *keeperClient) call(ctx context.Context, method, path string, body, out any) error {
@@ -45,32 +45,32 @@ func (c *keeperClient) call(ctx context.Context, method, path string, body, out 
 	if body != nil {
 		data, err := json.Marshal(body)
 		if err != nil {
-			return errors.New("Ошибка запроса Keeper")
+			return errors.New("Keeper request failed")
 		}
 		reader = bytes.NewReader(data)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, c.base+path, reader)
 	if err != nil {
-		return errors.New("Проверьте URL Keeper")
+		return errors.New("Check the Keeper URL")
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-CPA-Usage-Keeper-Request", "fetch")
 	res, err := c.http.Do(req)
 	if err != nil {
-		return errors.New("Keeper недоступен")
+		return errors.New("Keeper unavailable")
 	}
 	defer res.Body.Close()
 	if res.StatusCode == 401 {
 		return errLogin
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return fmt.Errorf("Keeper ответил HTTP %d", res.StatusCode)
+		return fmt.Errorf("Keeper returned HTTP %d", res.StatusCode)
 	}
 	if out == nil {
 		return nil
 	}
 	if err = json.NewDecoder(io.LimitReader(res.Body, 32<<20)).Decode(out); err != nil {
-		return errors.New("Некорректный или слишком большой ответ Keeper")
+		return errors.New("Invalid or oversized Keeper response")
 	}
 	return nil
 }
@@ -86,11 +86,11 @@ func (c *keeperClient) identities(ctx context.Context) (map[string]string, error
 	if errors.Is(err, errLogin) {
 		password := c.password
 		if c.useEnvironment {
-			password = os.Getenv("CPA_KEY_GUARD_KEEPER_PASSWORD")
-			if path := os.Getenv("CPA_KEY_GUARD_KEEPER_PASSWORD_FILE"); path != "" {
+			password = os.Getenv("CPA_API_KEY_MANAGER_KEEPER_PASSWORD")
+			if path := os.Getenv("CPA_API_KEY_MANAGER_KEEPER_PASSWORD_FILE"); path != "" {
 				data, e := os.ReadFile(path)
 				if e != nil {
-					return nil, errors.New("Не удалось прочитать файл пароля Keeper")
+					return nil, errors.New("Could not read the Keeper password file")
 				}
 				password = strings.TrimRight(string(data), "\r\n")
 			}
@@ -137,7 +137,7 @@ func (c *keeperClient) patch(ctx context.Context, id, label string) error {
 		return err
 	}
 	if row.ID != id || row.KeyAlias != label || row.AccessProvider != keeperProvider || row.SourceType != "plugin" {
-		return errors.New("Keeper не подтвердил подпись")
+		return errors.New("Keeper did not confirm the label")
 	}
 	return nil
 }

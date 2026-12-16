@@ -20,6 +20,10 @@ const logo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect 
 
 //go:embed ui.html
 var page []byte
+
+// Release builds set this from the Git tag using -ldflags -X.
+var pluginVersion = "0.0.0-dev"
+
 var active atomic.Pointer[guard]
 
 var lifecycle sync.Mutex
@@ -40,16 +44,13 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 		lifecycle.Lock()
 		defer lifecycle.Unlock()
 		if active.Load() == nil {
-			config := os.Getenv("KEY_GUARD_CONFIG")
+			config := os.Getenv("CPA_API_KEY_MANAGER_CONFIG")
 			if config == "" {
 				config = "config.yaml"
 			}
-			dir := os.Getenv("CPA_KEY_GUARD_DATA")
+			dir := os.Getenv("CPA_API_KEY_MANAGER_DATA_DIR")
 			if dir == "" {
-				dir = os.Getenv("KEY_GUARD_DATA_DIR")
-			}
-			if dir == "" {
-				dir = "plugins/data/key-guard"
+				dir = filepath.Join("plugins", "data", "api-key-manager")
 			}
 			g := openGuard(config, filepath.Join(dir, "state.json"))
 			k := startKeeper(g, dir)
@@ -63,7 +64,7 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 		}
 		return map[string]any{"schema_version": 13,
 			"metadata": map[string]string{
-				"Name": "Api Key Manager", "Version": "0.4.0", "Author": "Ujifman",
+				"Name": "Api Key Manager", "Version": pluginVersion, "Author": "Ujifman",
 				"GitHubRepository": "https://github.com/Ujifman/cpa-api-key-manager",
 				"Logo":             "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(logo)),
 				"Description":      "Client key management, access and persistent labels",
@@ -95,21 +96,21 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 				{"Method": "GET", "Path": settingsRoute}, {"Method": "PUT", "Path": settingsRoute},
 				{"Method": "GET", "Path": keeperRoute}, {"Method": "POST", "Path": keeperRoute},
 			},
-			"resources": []map[string]string{{"Path": "/ui", "Menu": "Api Key Manager", "Description": "Доступ и подписи клиентских ключей"}}}, nil
+			"resources": []map[string]string{{"Path": "/ui", "Menu": "Api Key Manager", "Description": "Manage client key access and labels"}}}, nil
 	case "management.handle":
 		var r managementRequest
 		if json.Unmarshal(raw, &r) != nil {
-			return apiError(400, "Некорректный запрос"), nil
+			return apiError(400, "Invalid request"), nil
 		}
 		if r.Method == "GET" && (r.Path == "/ui" || r.Path == "/v0/resource/plugins/cpa-api-key-manager/ui") {
 			if g := active.Load(); g != nil && g.keeper.Load() != nil {
-				return response(200, "text/html; charset=utf-8", bytes.Replace(page, []byte(`<html lang="ru">`), []byte(`<html lang="ru" data-keeper>`), 1)), nil
+				return response(200, "text/html; charset=utf-8", bytes.Replace(page, []byte(`<html lang="en">`), []byte(`<html lang="en" data-keeper>`), 1)), nil
 			}
 			return response(200, "text/html; charset=utf-8", page), nil
 		}
 		g := active.Load()
 		if g == nil {
-			return apiError(503, "Плагин остановлен"), nil
+			return apiError(503, "Plugin stopped"), nil
 		}
 		switch r.Path {
 		case route, "/v0/management" + route:
@@ -119,7 +120,7 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 		case settingsRoute, "/v0/management" + settingsRoute:
 			return g.manageSettings(r), nil
 		}
-		return apiError(404, "Не найдено"), nil
+		return apiError(404, "Not found"), nil
 	}
 	return nil, errors.ErrUnsupported
 }
@@ -140,7 +141,7 @@ func response(code int, content string, body []byte) managementResponse {
 func apiJSON(code int, v any) managementResponse {
 	b, err := json.Marshal(v)
 	if err != nil {
-		return apiError(500, "Ошибка ответа")
+		return apiError(500, "Response error")
 	}
 	return response(code, "application/json; charset=utf-8", b)
 }

@@ -1,87 +1,121 @@
-# Api Key Manager
+# Api Key Manager for CLIProxyAPI
 
-Нативный плагин для CLIProxyAPI с поддержкой динамических библиотек. Во вкладке **Api Key Manager** можно создавать, копировать и удалять клиентские ключи, редактировать подписи и временно отключать доступ. Плагин использует штатный Management API CPA.
+Create, copy, label, disable and delete client API keys from the CPA Management Center. Optionally sync labels to CPA Usage Keeper. The plugin uses CPA's Management API and the local CPA YAML file.
 
-При обновлении с Key Guard используйте установщик. Он сохранит каталог данных и заменит старую библиотеку. Новый ID `cpa-api-key-manager` создаёт отдельную группу статистики в Keeper. Для привязки подписи выполните новый запрос к модели. При ручном обновлении уберите `key-guard.so` из каталога плагинов при остановленной службе.
+**Compatibility.** Linux amd64 or arm64, glibc 2.17 or newer, and a standalone CPA build with native plugin support. Integration tests use CPA v8.1.28. Use a single CPA instance. Api Key Manager becomes the exclusive client authentication provider. Do not combine it with another client authentication provider.
 
-## Установка на Linux amd64 с systemd
+The interface supports English, Russian, Simplified Chinese, Traditional Chinese, Vietnamese, Korean and Turkish. Auto follows the CPA panel language when available, then your browser preferences, with English as the fallback. You can override the language in the plugin.
 
-Для запущенной службы `cpa.service` положите `install.sh` и `cpa-api-key-manager.so` из одной сборки в отдельную папку. Нужны Bash, Python 3 с PyYAML (в Debian — `python3-yaml`) и `flock`. Из этой папки выполните
+## Install from a release
 
-```bash
-sudo ./install.sh
-```
+Download `cpa-api-key-manager_<version>_linux_<arch>.zip` and `checksums.txt` from the same [GitHub release](https://github.com/Ujifman/cpa-api-key-manager/releases). Use the packaged ZIP under **Assets**. GitHub's source archives contain no compiled plugin.
 
-Для другой службы передайте её имя первым аргументом, например `sudo ./install.sh proxy.service`. Установщик определит рабочий каталог, путь к YAML и каталог плагинов. Укажите абсолютный путь к данным или нажмите Enter, чтобы принять показанный путь. При новой установке предлагается `/opt/cpa/plugins/data/key-guard`. При обновлении установщик сначала проверяет `CPA_KEY_GUARD_DATA` и `KEY_GUARD_DATA_DIR` у работающей службы. Если обе переменные пусты, а в `plugins/data/key-guard` относительно рабочего каталога CPA уже есть данные плагина, предлагается этот каталог. При наличии `state.json` установщик защищает от случайного перехода на пустой каталог.
-
-Подтверждение `y` прервёт текущие соединения. Установщик сохранит копии изменяемых файлов в `/var/backups/key-guard.*`, остановит службу, включит плагин в YAML, установит библиотеку и задаст переменные через `90-key-guard.conf` в каталоге дополнений systemd. После запуска он проверит загрузку библиотеки и окружение процесса. При сбое запуска или проверки попытается восстановить прежние файлы и запустить службу. Проверьте доступ тестовым ключом по шагам 4–5 ниже.
-
-## Ручная установка на Linux amd64
-
-1. Скопируйте `cpa-api-key-manager.so` в `<plugins.dir>/linux/amd64/cpa-api-key-manager.so`.
-2. Задайте процессу CPA переменную `KEY_GUARD_CONFIG` с абсолютным путём к действующему YAML. По умолчанию используется `config.yaml` в рабочем каталоге. В `CPA_KEY_GUARD_DATA` укажите постоянный доступный для записи каталог. Если переменная пустая или отсутствует, плагин использует прежнюю `KEY_GUARD_DATA_DIR`, затем `plugins/data/key-guard`.
-3. Объедините настройки с существующим разделом в конфигурации CPA.
-
-```yaml
-plugins:
-  enabled: true
-  dir: plugins
-  configs:
-    cpa-api-key-manager:
-      enabled: true
-```
-
-4. Перезапустите CPA. В админке откройте **Api Key Manager** и введите ключ управления CPA. Страница также доступна по пути `/v0/resource/plugins/cpa-api-key-manager/ui`. Для удалённого управления используйте HTTPS.
-5. Сверьте маску и первые восемь символов SHA-256 ключа. Нажмите значок питания. Проверьте с тестовым ключом, что запрос к `/v1/models` получает HTTP 403 до повторного включения.
-
-## Управление ключами
-
-Встроенная вкладка использует тему и цвета панели CPA, если протокол, хост и порт совпадают. Переключение темы применяется сразу, включая открытые диалоги. В отдельной вкладке или при разных источниках Api Key Manager следует системной теме.
-
-- Откройте вкладку по HTTPS или на localhost для создания, копирования и удаления ключей. В окне «Создать ключ» введите свой ключ или нажмите «Сгенерировать». Подпись необязательна.
-- Поиск учитывает подпись, видимую часть ключа и отпечаток. Нажмите карандаш перед подписью. Enter сохраняет изменение, Esc отменяет.
-- Значок копирования помещает полный ключ в буфер обмена. Корзина открывает подтверждение удаления. Для обеих операций браузер запрашивает актуальный список ключей у CPA и сверяет SHA-256.
-- При удалении CPA принимает индекс записи. Избегайте одновременного изменения списка другими администраторами между проверкой и удалением.
-
-## Запоминание входа
-
-На личном устройстве отметьте «Запомнить на этом устройстве» при входе по HTTPS или на localhost. После успешной проверки ключа вкладка будет входить автоматически в этом профиле браузера. По умолчанию ключ хранится только до перезагрузки страницы. «Выйти» удаляет сохранённый вход. Если CPA отклонит ключ с HTTP 401 или 403, введите его заново.
-
-Api Key Manager хранит зашифрованный ключ управления и неизвлекаемый ключ Web Crypto в IndexedDB. Скрипты с того же адреса (протокол, хост и порт) могут использовать их для доступа к CPA. Включайте запоминание только на доверенном сайте и устройстве.
-
-## Синхронизация подписей с CPA Usage Keeper
-
-Установщик не спрашивает о Keeper. По умолчанию синхронизация выключена. При запуске без интеграции Api Key Manager не подписывается на события статистики и не обращается к Keeper.
-
-1. Убедитесь, что [CPA Usage Keeper](https://github.com/willxup/cpa-usage-keeper) получает статистику этого CPA. В конфигурации CPA v8 включите `observability.usage.usage-statistics-enabled`. Проверено с CPA 8.1.28 и Keeper 2.2.2.
-2. Во вкладке Api Key Manager нажмите шестерёнку **Настройки Keeper** и включите **Синхронизировать подписи**. Укажите адрес Keeper с точки зрения сервера CPA, например `http://127.0.0.1:8080`, без `/api/v1`. Для удалённого сервера нужен HTTPS. При необходимости введите пароль входа в Keeper. Вход только через OIDC не поддерживается.
-3. Нажмите **Сохранить**. Если на экране появится просьба перезапустить CPA, выполните `sudo systemctl restart cpa.service` и обновите страницу. При перезапуске текущие соединения прервутся. CPA регистрирует подписку при загрузке плагина. Если подписка уже есть, изменение параметров применяется сразу. Отключение останавливает синхронизацию сразу.
-4. Задайте подпись и выполните запрос к модели с этим ключом. Просмотр `/v1/models` не создаёт нужного события. После обработки события откройте вкладку Api Key Manager. Индикатор возле подписи показывает состояние, кнопка **Keeper** запускает повторную проверку.
-
-Настройки хранятся на сервере в каталоге данных в `keeper-settings.json` с правами `0600`. Введённый пароль записывается открытым текстом. Защитите резервные копии и используйте защищённое соединение с панелью CPA. Интерфейс не получает сохранённый пароль. При смене адреса его нужно ввести заново. Отключение сохраняет параметры для повторного включения. Чтобы удалить пароль, отметьте соответствующий флажок и сохраните настройки при включённой интеграции.
-
-До первого сохранения действуют переменные окружения `CPA_KEY_GUARD_KEEPER_URL`, `CPA_KEY_GUARD_KEEPER_PASSWORD_FILE` или `CPA_KEY_GUARD_KEEPER_PASSWORD` (файл имеет приоритет). После сохранения адрес и переключатель берутся из настроек. При неизменном адресе пароль из окружения используется до замены или удаления через интерфейс.
-
-Api Key Manager сопоставляет идентификатор выполнения запроса с экспортом Keeper за последние 5 часов. В отдельном `keeper.json` хранятся идентификаторы и хеши. После перезапуска CPA для подтверждения старой связи может понадобиться новый запрос. При недоступности Keeper плагин повторяет попытки в фоне. Управление доступом и локальными подписями остаётся доступным.
-
-Синхронизация идёт из Api Key Manager в поле `keyAlias` записи этого плагина. Клиентский ключ в запросах синхронизации не передаётся. Переименование и очистка распространяются на ранее записанные плагином подписи. При конфликте с ручной подписью очистите её в Keeper и нажмите **Keeper** в Api Key Manager. Локально допустимо 160 символов, в Keeper до 128 без управляющих символов. История штатных ключей CPA и статистика записей плагина остаются раздельными.
-
-## Ограничения
-
-- Используйте один экземпляр CPA с локальным файлом. Плагин становится единственным провайдером клиентской авторизации. Не совмещайте его с другими провайдерами клиентского доступа. Ключи читаются из `access.api-keys` или старого списка `api-keys` при каждом запросе. При ошибке чтения запросы отклоняются. Путь должен указывать именно на действующий файл CPA.
-- Запрет распространяется на новые запросы через клиентскую авторизацию CPA. Действующие соединения остаются открытыми. Для WebSocket включите авторизацию на используемых маршрутах. При выгрузке плагина или ошибке его загрузки CPA может вернуться к штатной проверке, которая не учитывает блокировки.
-- Сохраняйте резервную копию `state.json` в каталоге данных. Отсутствие файла означает первый запуск без ограничений. Подписи и блокировки привязаны к SHA-256 ключа и восстановятся при повторном добавлении того же секрета. Подписи хранятся открытым текстом. Не помещайте в них секреты.
-
-## Сборка и тесты
-
-Нужны Go 1.26 и компилятор C. Для интеграционной проверки используйте изолированный контейнер без внешней сети, с тестовым CPA и свободным портом 8317.
+Run `uname -m` on the CPA host. Select `amd64` for `x86_64` or `arm64` for `aarch64`. In a clean download directory, verify that the selected file is listed as `OK`, then extract it. Replace the example version and architecture with the ones you downloaded.
 
 ```sh
-go test -race ./...
-go vet ./...
-CGO_ENABLED=1 go build -trimpath -buildmode=c-shared -o dist/cpa-api-key-manager.so .
-CPA_BIN=/absolute/path/to/cli-proxy-api bash smoke.sh
-python3 package_release.py
+sha256sum --check --ignore-missing checksums.txt
+unzip cpa-api-key-manager_0.5.0_linux_amd64.zip -d cpa-api-key-manager
+cd cpa-api-key-manager
 ```
 
-Адаптер ABI основан на cpa-plugin-account-watcher. Уведомление об авторских правах приведено в ABI-LICENSE.
+### Install with systemd
+
+Start with a running CPA service. Install Bash, Python 3 with PyYAML (`python3-yaml` on Debian) and `flock`. Run the following command from the extracted directory.
+
+```sh
+sudo bash install.sh
+```
+
+For another unit, run `sudo bash install.sh proxy.service`. Review the detected paths and confirm the restart during a maintenance window. Restarting CPA disconnects active clients.
+
+The installer detects the configuration, architecture and plugin directory. Press Enter to accept the data directory or enter an absolute path. The default is `plugins/data/api-key-manager` relative to the CPA working directory. The installer uses `CPA_API_KEY_MANAGER_DATA_DIR` when set. Keep your existing `state.json` so disabled keys stay disabled.
+
+The script backs up affected files under `/var/backups/api-key-manager.*`, installs the library, enables the plugin and writes a systemd drop-in named `90-api-key-manager.conf`. It checks the library and environment after restart and attempts to restore the previous files if startup or verification fails.
+
+**Changing directories.** Stop CPA and copy `state.json`, `keeper.json` and `keeper-settings.json`, if present, into the new directory before starting the plugin. Preserve ownership and permissions. The plugin does not migrate files automatically.
+
+### Manual installation
+
+1. Stop CPA. Back up the configuration and data. Copy `cpa-api-key-manager.so` into `<plugins.dir>/linux/amd64/` or `<plugins.dir>/linux/arm64/`.
+1. Set `CPA_API_KEY_MANAGER_CONFIG` to the absolute path of the live CPA configuration. It defaults to `config.yaml` in the working directory. Set `CPA_API_KEY_MANAGER_DATA_DIR` to a persistent writable directory. The default is `plugins/data/api-key-manager`.
+1. Keep at least one client key in `access.api-keys` or the legacy `api-keys` list. Merge these entries into the existing configuration and restart CPA.
+
+    ```yaml
+    plugins:
+      enabled: true
+      dir: plugins
+      configs:
+        cpa-api-key-manager:
+          enabled: true
+    ```
+
+### Install in Docker
+
+Use a glibc-based CPA image with native plugins enabled. The example assumes the [upstream Compose layout](https://github.com/router-for-me/CLIProxyAPI/blob/main/docker-compose.yml), the `cli-proxy-api` service and an amd64 container. For arm64, use the arm64 ZIP and replace `amd64` in the path. Skip the systemd installer.
+
+1. Run `docker compose stop cli-proxy-api` and back up your configuration and plugin data. Merge the manual installation settings above into the host's `config.yaml`.
+1. From the Compose directory, copy the extracted library into the host's plugin volume. Use your existing volume path if it differs.
+
+    ```sh
+    mkdir -p plugins/linux/amd64 plugins/data/api-key-manager
+    cp /path/to/extracted/cpa-api-key-manager.so plugins/linux/amd64/
+    ```
+
+1. Merge these entries into the existing service. Keep the existing ports, authentication mounts and other settings. The CPA user must be able to read the library and write to the data directory.
+
+    ```yaml
+    services:
+      cli-proxy-api:
+        environment:
+          CPA_API_KEY_MANAGER_CONFIG: /CLIProxyAPI/config.yaml
+          CPA_API_KEY_MANAGER_DATA_DIR: /CLIProxyAPI/plugins/data/api-key-manager
+        volumes:
+        - ./config.yaml:/CLIProxyAPI/config.yaml
+        - ./plugins:/CLIProxyAPI/plugins
+    ```
+
+1. Run `docker compose up -d --force-recreate cli-proxy-api` and check `docker compose logs --tail=100 cli-proxy-api` for plugin registration. Preserve the data directory on upgrades.
+
+### Verify access
+
+Open **Api Key Manager** in CPA or visit `/v0/resource/plugins/cpa-api-key-manager/ui` and enter your management key. Use HTTPS or localhost for key operations. Identify a disposable client key by its mask and the first eight SHA-256 characters. Disable it with the power button and verify that `/v1/models` returns HTTP 403 for that key. Re-enable it and confirm access returns.
+
+- Search by label, visible key fragment or fingerprint. Use the pencil to edit a label, Enter to save and Esc to cancel.
+- Generate a key or enter one yourself. Copying and deleting fetch the current list and verify the fingerprint. CPA deletes by index, so avoid concurrent edits by multiple administrators.
+- Remembering login is optional. The browser stores an encrypted management key and a non-exportable Web Crypto key in IndexedDB. Same-origin scripts can still use them. Use only a trusted browser profile and sign out to forget the login.
+
+## Optional Keeper integration
+
+1. Connect [CPA Usage Keeper](https://github.com/willxup/cpa-usage-keeper) to the same CPA instance and enable `observability.usage.usage-statistics-enabled`. Sync is off by default.
+1. Open Keeper settings in the plugin, enable label sync and enter the server URL as reachable from CPA, without `/api/v1`. Use HTTPS for remote servers. OIDC-only login is unsupported.
+1. Save and restart CPA if prompted to register the usage subscription. Set a label and send a model request. Listing models alone creates no usage event. Check the indicator beside the label or click **Keeper** to retry.
+1. If Keeper has a conflicting manual alias, clear it in Keeper and retry. Local labels allow 160 characters. Keeper accepts up to 128 without control characters.
+
+The plugin matches request execution IDs against the last five hours of Keeper exports. It updates `keyAlias` without sending client keys. Native CPA and plugin usage records remain separate. After a restart a fresh request may be needed. Access controls and local labels keep working during Keeper outages.
+
+Before the first save, `CPA_API_KEY_MANAGER_KEEPER_URL` and `CPA_API_KEY_MANAGER_KEEPER_PASSWORD_FILE` or `CPA_API_KEY_MANAGER_KEEPER_PASSWORD` supply defaults. The file takes priority. Saved settings override the URL and enable switch. An environment password remains available for the same URL until replaced or cleared. Re-enter the password after changing the URL. Disabling sync retains settings. Clear the password explicitly to remove it.
+
+## Operational safeguards
+
+- Each request reads the live YAML. Read failures deny access. Disabling a key affects new requests only. Enable authentication for WebSocket routes. If the plugin fails to load, native CPA authentication may allow disabled keys.
+- Protect `state.json` and its backups. Without this file the plugin starts without restrictions. Labels and blocks follow the SHA-256 fingerprint, including when a key is re-added. Keep secrets out of plaintext labels.
+- Restrict access to the data directory. It contains Keeper mappings in `keeper.json` and may contain a plaintext password in `keeper-settings.json` (mode `0600`).
+
+## Build and release
+
+With Docker BuildKit, run the same Linux build and integration checks as CI. The `release` target exports a ZIP and checksums. The `artifact` target exports just the library.
+
+```sh
+docker build --platform linux/amd64 --target release --output type=local,dest=dist/amd64 .
+node tests/ui_i18n.cjs
+```
+
+Use `linux/arm64` and a separate output directory for ARM. Under emulation only, add `--build-arg GO_TEST_RACE=false` if ThreadSanitizer cannot map memory. The UI test requires Node.js 22+ and Chrome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the test scope.
+
+[GitHub Actions](https://github.com/Ujifman/cpa-api-key-manager/actions/workflows/ci.yml) tests pushes and pull requests. Untagged builds report `0.0.0-dev`. To publish a stable release, push a new tag such as `v0.5.0` on the reviewed commit. CI strips the leading `v`, embeds `0.5.0` in the plugin and checks the version reported by CPA. After both native builds and browser tests pass, CI creates a GitHub Release for that tag with both ZIPs and a combined `checksums.txt`. A manual workflow run only builds artifacts.
+
+## License
+
+[MIT](LICENSE). The ZIP includes third-party notices. See [SECURITY.md](SECURITY.md) for private vulnerability reporting.
+
+The ABI adapter is based on Account Watcher. Its original notice is in [ABI-LICENSE](ABI-LICENSE).

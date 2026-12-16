@@ -20,10 +20,10 @@ func TestKeeperSettings(t *testing.T) {
 	pluginShutdown()
 	t.Cleanup(pluginShutdown)
 	f := fixture(t)
-	t.Setenv("KEY_GUARD_CONFIG", f.config)
-	t.Setenv("CPA_KEY_GUARD_DATA", filepath.Dir(f.file))
-	t.Setenv("CPA_KEY_GUARD_KEEPER_URL", "")
-	t.Setenv("CPA_KEY_GUARD_KEEPER_PASSWORD", "env-secret")
+	t.Setenv("CPA_API_KEY_MANAGER_CONFIG", f.config)
+	t.Setenv("CPA_API_KEY_MANAGER_DATA_DIR", filepath.Dir(f.file))
+	t.Setenv("CPA_API_KEY_MANAGER_KEEPER_URL", "")
+	t.Setenv("CPA_API_KEY_MANAGER_KEEPER_PASSWORD", "env-secret")
 	register := func() *guard {
 		pluginShutdown()
 		if _, err := pluginCall("plugin.register", nil); err != nil {
@@ -78,9 +78,9 @@ func TestOptionalKeeper(t *testing.T) {
 			pluginShutdown()
 			t.Cleanup(pluginShutdown)
 			fixtureGuard := fixture(t)
-			t.Setenv("KEY_GUARD_CONFIG", fixtureGuard.config)
-			t.Setenv("CPA_KEY_GUARD_DATA", filepath.Dir(fixtureGuard.file))
-			t.Setenv("CPA_KEY_GUARD_KEEPER_URL", base)
+			t.Setenv("CPA_API_KEY_MANAGER_CONFIG", fixtureGuard.config)
+			t.Setenv("CPA_API_KEY_MANAGER_DATA_DIR", filepath.Dir(fixtureGuard.file))
+			t.Setenv("CPA_API_KEY_MANAGER_KEEPER_URL", base)
 			res, err := pluginCall("plugin.register", nil)
 			if err != nil || res.(map[string]any)["capabilities"].(map[string]bool)["usage_plugin"] {
 				t.Fatal("unexpected usage subscription")
@@ -114,7 +114,7 @@ func TestKeeperDoesNotBlockGuard(t *testing.T) {
 	}))
 	defer server.Close()
 	defer close(release)
-	t.Setenv("CPA_KEY_GUARD_KEEPER_URL", server.URL)
+	t.Setenv("CPA_API_KEY_MANAGER_KEEPER_URL", server.URL)
 	g := fixture(t)
 	g.keeper.Store(startKeeper(g, filepath.Dir(g.file)))
 	defer g.keeper.Load().cancel()
@@ -138,8 +138,8 @@ func TestKeeperDoesNotBlockGuard(t *testing.T) {
 }
 
 func TestKeeperMatchesOnlyVerifiedExecution(t *testing.T) {
-	t.Setenv("CPA_KEY_GUARD_KEEPER_PASSWORD_FILE", "")
-	t.Setenv("CPA_KEY_GUARD_KEEPER_PASSWORD", "test-pass")
+	t.Setenv("CPA_API_KEY_MANAGER_KEEPER_PASSWORD_FILE", "")
+	t.Setenv("CPA_API_KEY_MANAGER_KEEPER_PASSWORD", "test-pass")
 	var alias string
 	var patches int
 	var events []keeperEvent
@@ -229,7 +229,7 @@ func TestKeeperCacheIsolation(t *testing.T) {
 	g := fixture(t)
 	dir := filepath.Dir(g.file)
 	write(t, filepath.Join(dir, "keeper.json"), "{")
-	t.Setenv("CPA_KEY_GUARD_KEEPER_URL", "http://127.0.0.1:1")
+	t.Setenv("CPA_API_KEY_MANAGER_KEEPER_URL", "http://127.0.0.1:1")
 	k := startKeeper(g, dir)
 	defer k.cancel()
 	k.schedule()

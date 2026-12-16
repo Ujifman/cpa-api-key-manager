@@ -26,13 +26,13 @@ func (g *guard) readSettings() (keeperSettings, error) {
 	var cfg keeperSettings
 	data, err := os.ReadFile(g.settingsFile())
 	if errors.Is(err, os.ErrNotExist) {
-		cfg.URL = strings.TrimSpace(os.Getenv("CPA_KEY_GUARD_KEEPER_URL"))
+		cfg.URL = strings.TrimSpace(os.Getenv("CPA_API_KEY_MANAGER_KEEPER_URL"))
 		cfg.Enabled = cfg.URL != ""
 		cfg.UseEnvironment = cfg.Enabled
 		return cfg, nil
 	}
 	if err != nil || json.Unmarshal(data, &cfg) != nil {
-		return keeperSettings{}, errors.New("Не удалось прочитать keeper-settings.json")
+		return keeperSettings{}, errors.New("Could not read keeper-settings.json")
 	}
 	return cfg, nil
 }
@@ -42,7 +42,7 @@ func (g *guard) manageSettings(r managementRequest) managementResponse {
 	lifecycle.Lock()
 	defer lifecycle.Unlock()
 	if active.Load() != g {
-		return apiError(503, "Плагин остановлен")
+		return apiError(503, "Plugin stopped")
 	}
 	cfg, err := g.readSettings()
 	if err != nil {
@@ -57,7 +57,7 @@ func (g *guard) manageSettings(r managementRequest) managementResponse {
 		dec := json.NewDecoder(bytes.NewReader(r.Body))
 		dec.DisallowUnknownFields()
 		if len(r.Body) > 16384 || !json.Valid(r.Body) || dec.Decode(&change) != nil || change.Enabled == nil {
-			return apiError(400, "Проверьте параметры Keeper")
+			return apiError(400, "Check the Keeper settings")
 		}
 		address := strings.TrimSpace(change.URL)
 		if *change.Enabled || address != "" {
@@ -76,7 +76,7 @@ func (g *guard) manageSettings(r managementRequest) managementResponse {
 			cfg.UseEnvironment = false
 		}
 		if saveJSON(g.settingsFile(), cfg) != nil {
-			return apiError(500, "Не удалось сохранить настройки Keeper")
+			return apiError(500, "Could not save Keeper settings")
 		}
 		if old := g.keeper.Swap(nil); old != nil {
 			old.cancel()
@@ -89,16 +89,16 @@ func (g *guard) manageSettings(r managementRequest) managementResponse {
 			}
 		}
 	} else if r.Method != "GET" {
-		return apiError(405, "Недопустимый метод")
+		return apiError(405, "Method not allowed")
 	}
 	// Hide invalid environment URLs, which could contain embedded credentials.
 	if _, err := newKeeperClient(cfg.URL); err != nil {
 		cfg.URL = ""
 	}
-	hasPassword := cfg.Password != "" || (cfg.environmentPassword() && (os.Getenv("CPA_KEY_GUARD_KEEPER_PASSWORD_FILE") != "" || os.Getenv("CPA_KEY_GUARD_KEEPER_PASSWORD") != ""))
+	hasPassword := cfg.Password != "" || (cfg.environmentPassword() && (os.Getenv("CPA_API_KEY_MANAGER_KEEPER_PASSWORD_FILE") != "" || os.Getenv("CPA_API_KEY_MANAGER_KEEPER_PASSWORD") != ""))
 	return apiJSON(200, map[string]any{"enabled": cfg.Enabled, "url": cfg.URL, "hasPassword": hasPassword, "restartRequired": cfg.Enabled && !g.subscribed})
 }
 
 func (cfg keeperSettings) environmentPassword() bool {
-	return cfg.UseEnvironment && cfg.URL != "" && cfg.URL == strings.TrimSpace(os.Getenv("CPA_KEY_GUARD_KEEPER_URL"))
+	return cfg.UseEnvironment && cfg.URL != "" && cfg.URL == strings.TrimSpace(os.Getenv("CPA_API_KEY_MANAGER_KEEPER_URL"))
 }
