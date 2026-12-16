@@ -1,0 +1,6 @@
+/dist/
+/plugins/
+/config.yaml
+*.so
+*.h
+/cpa-key-guard

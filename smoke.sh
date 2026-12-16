@@ -1,0 +1,66 @@
+#!/bin/bash
+set -euo pipefail
+lib=$(realpath dist/key-guard.so)
+export KEY_GUARD_CONFIG=config.yaml KEY_GUARD_DATA_DIR=plugins/data/key-guard
+dir=$(mktemp -d)
+cd "$dir"
+mkdir -p plugins/linux/amd64
+cp "$lib" plugins/linux/amd64/
+cat >config.yaml <<'EOF'
+config-version: 8
+server:
+  port: 8317
+management:
+  secret-key: test-management
+  disable-control-panel: true
+access:
+  api-keys: [test-client-one, test-client-two]
+plugins:
+  enabled: true
+  dir: plugins
+  configs:
+    key-guard:
+      enabled: true
+EOF
+base=http://127.0.0.1:8317
+url=$base/v0/management/plugins/key-guard/keys
+api(){ curl -fsS -H 'Authorization: Bearer test-management' "$@" "$url"; }
+start(){
+ "${CPA_BIN:-/go/cpa}" -config config.yaml -local-model >log 2>&1 &
+ pid=$!
+ for i in {1..50};do if curl -s "$base/" >/dev/null;then break;fi;sleep .2;done
+}
+trap 'tail -20 log; kill "$pid" 2>/dev/null || true' EXIT
+check(){
+ local code
+ code=$(curl -s -o /dev/null -w '%{http_code}' -H "$2" "$base$3")
+ echo "$3 $code expected $1"
+ test "$code" = "$1"
+}
+start
+curl -fsS "$base/v0/resource/plugins/key-guard/ui" | grep -q 'Клиентские ключи'
+check 401 'X-Api-Key: test-client-one' /v0/management/plugins/key-guard/keys
+check 200 'Authorization: Bearer test-client-one' /v1/models
+id=$(printf test-client-one | sha256sum | cut -d' ' -f1)
+api | grep -q "$id"
+update(){ api -X PUT -H 'Content-Type: application/json' --data "{\"id\":\"$id\",$1}"; }
+update '"disabled":true'
+update '"label":"Команда"'
+check 403 'Authorization: Bearer test-client-one' /v1/models
+check 403 'X-Goog-Api-Key: test-client-one' /v1beta/models
+check 403 'X-Api-Key: test-client-one' /v1/models
+check 403 '' '/v1/models?key=test-client-one'
+check 403 '' '/v1/models?auth_token=test-client-one'
+check 200 'X-Api-Key: test-client-two' /v1/models
+kill "$pid";wait "$pid" || true
+start
+api | grep -q 'Команда'
+check 403 'Authorization: Bearer test-client-one' /v1/models
+update '"disabled":false'
+check 200 'Authorization: Bearer test-client-one' /v1/models
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'Authorization: Bearer test-client-one' -d '{}' "$base/v1/chat/completions")
+test "$code" != 403
+update '"disabled":true'
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'Authorization: Bearer test-client-one' -d '{}' "$base/v1/chat/completions")
+test "$code" = 403
+echo PASS

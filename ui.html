@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Key Guard</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.5 system-ui;--border:light-dark(#dce2e9,#394355);--accent:light-dark(#155bc3,#94bfff)}
+body{max-width:980px;margin:5vh auto;padding:0 20px}
+h1{font-size:26px;margin:0}p{margin:6px 0 20px}small,code{opacity:.78}
+form,section,header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+section{padding:18px 0;border-top:1px solid var(--border)}
+header{justify-content:space-between}
+input,button{padding:10px 12px;border:1px solid var(--border);border-radius:8px;font:inherit;background:Canvas;color:CanvasText}
+input{flex:1;min-width:140px}button{cursor:pointer;color:var(--accent);font-weight:550}
+button:hover{border-color:currentColor}button:disabled{opacity:.5;cursor:wait}
+.primary{background:#155bc3;color:white}.stop,#error{color:light-dark(#b32935,#ff9595)}
+strong{display:block;color:light-dark(#087455,#78dcb1);font-size:14px}
+[hidden]{display:none}
+</style>
+<header><h1>Клиентские ключи</h1><small>Key Guard</small></header>
+<p>Отключение запрещает новые запросы. Подпись видна администраторам CPA.</p>
+<form id="login"><input type="password" id="secret" placeholder="Ключ управления CPA" aria-label="Ключ управления CPA" autocomplete="off" required><button class="primary">Открыть</button></form>
+<header id="tools" hidden><span id="count"></span><button id="refresh">Обновить</button><button id="logout">Выйти</button></header>
+<p id="error" role="alert"></p><main></main>
+<template><section><div><code></code><strong></strong></div><input maxlength="160" placeholder="Подпись" aria-label="Подпись"><button>Сохранить</button><button></button></section></template>
+<script>
+const $=s=>document.querySelector(s), list=$('main')
+let token=''
+async function api(data){
+ const r=await fetch('/v0/management/plugins/key-guard/keys',{
+  method:data?'PUT':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+  body:JSON.stringify(data),redirect:'error',cache:'no-store'
+ })
+ if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Ошибка CPA '+r.status)
+ return r.json()
+}
+async function run(action){
+ $('#error').textContent=''
+ document.querySelectorAll('button,input').forEach(e=>e.disabled=true)
+ try{await action()}catch(e){$('#error').textContent=e.message}
+ finally{document.querySelectorAll('button,input').forEach(e=>e.disabled=false)}
+}
+function row(item){
+ const el=$('template').content.firstElementChild.cloneNode(true)
+ const input=el.querySelector('input'),[save,toggle]=el.querySelectorAll('button')
+ const status=el.querySelector('strong')
+ el.querySelector('code').textContent=item.mask+' · '+item.id.slice(0,8)
+ input.value=item.label
+ function render(){
+  status.textContent=item.disabled?'Отключён':'Активен'
+  status.classList.toggle('stop',item.disabled)
+  toggle.textContent=item.disabled?'Включить':'Отключить'
+  toggle.classList.toggle('stop',!item.disabled)
+ }
+ save.onclick=()=>run(async()=>{
+  item=await api({id:item.id,label:input.value})
+  input.value=item.label
+  render()
+  save.textContent='Сохранено'
+ })
+ input.oninput=()=>save.textContent='Сохранить'
+ toggle.onclick=()=>run(async()=>{
+  item=await api({id:item.id,disabled:!item.disabled})
+  render()
+ })
+ render()
+ return el
+}
+async function load(){
+ const items=await api()
+ list.replaceChildren(...items.map(row))
+ $('#count').textContent='Всего ключей · '+items.length
+ $('#login').hidden=true
+ $('#tools').hidden=false
+}
+$('#login').onsubmit=e=>{
+ e.preventDefault()
+ token=$('#secret').value.trim()
+ $('#secret').value=''
+ run(load)
+}
+$('#refresh').onclick=()=>run(load)
+$('#logout').onclick=()=>location.reload()
+</script></html>
