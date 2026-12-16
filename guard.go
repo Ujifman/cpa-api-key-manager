@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"gopkg.in/yaml.v3"
 )
@@ -27,6 +28,8 @@ type entry struct {
 	policy
 }
 type guard struct {
+	keeper       atomic.Pointer[keeperSync]
+	subscribed   bool
 	mu           sync.Mutex
 	config, file string
 	policies     map[string]policy
@@ -150,7 +153,15 @@ func (g *guard) authenticate(r request) decision {
 }
 
 func (g *guard) save(next map[string]policy) error {
-	dir := filepath.Dir(g.file)
+	if err := saveJSON(g.file, next); err != nil {
+		return err
+	}
+	g.policies = next
+	return nil
+}
+
+func saveJSON(path string, value any) error {
+	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
@@ -159,7 +170,7 @@ func (g *guard) save(next map[string]policy) error {
 		return err
 	}
 	defer os.Remove(f.Name())
-	err = json.NewEncoder(f).Encode(next)
+	err = json.NewEncoder(f).Encode(value)
 	if err == nil {
 		err = f.Sync()
 	}
@@ -169,11 +180,7 @@ func (g *guard) save(next map[string]policy) error {
 	if err != nil {
 		return err
 	}
-	if err = os.Rename(f.Name(), g.file); err != nil {
-		return err
-	}
-	g.policies = next
-	return nil
+	return os.Rename(f.Name(), path)
 }
 
 type change struct {
@@ -222,6 +229,9 @@ func (g *guard) manage(r managementRequest) managementResponse {
 		}
 		if g.save(next) != nil {
 			return apiError(500, "Не удалось сохранить изменения")
+		}
+		if k := g.keeper.Load(); patch.Label != nil && k != nil {
+			k.schedule()
 		}
 		return apiJSON(200, entry{patch.ID, g.keys[patch.ID], p})
 	default:

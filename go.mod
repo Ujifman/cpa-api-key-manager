@@ -1,4 +1,4 @@
-module github.com/Ujifman/cpa-key-guard
+module github.com/Ujifman/cpa-api-key-manager
 
 go 1.26
 

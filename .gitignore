@@ -4,3 +4,4 @@
 *.so
 *.h
 /cpa-key-guard
+/cpa-api-key-manager

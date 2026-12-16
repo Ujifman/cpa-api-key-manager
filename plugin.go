@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/base64"
 	"encoding/json"
@@ -8,22 +9,36 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 )
 
-const route = "/plugins/key-guard/keys"
+const route = "/plugins/cpa-api-key-manager/keys"
+const keeperRoute = "/plugins/cpa-api-key-manager/keeper"
 
-const shield = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#285ad8"/><path transform="translate(4 4)" d="M12 2 3.5 5.5V11q0 7 8.5 11 8.5-4 8.5-11V5.5Z M8 12l3 3 5-6" fill="none" stroke="white" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+const logo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#3016a5"/><path fill="white" fill-rule="evenodd" d="M16 2.5 21 5.3v6L17.4 13v9H20v2.5h-2.6V26H20v2.4h-2.6V30h-2.8V13L11 11.3v-6ZM18 8a2 2 0 1 0-4 0 2 2 0 1 0 4 0"/><path stroke="white" fill="none" stroke-width="2" stroke-linejoin="round" d="m9 12-5 4.5L9 21m14-9 5 4.5-5 4.5"/></svg>`
 
 //go:embed ui.html
 var page []byte
 var active atomic.Pointer[guard]
 
-func pluginShutdown() { active.Store(nil) }
+var lifecycle sync.Mutex
+
+func pluginShutdown() {
+	lifecycle.Lock()
+	defer lifecycle.Unlock()
+	if g := active.Swap(nil); g != nil {
+		if k := g.keeper.Load(); k != nil {
+			k.cancel()
+		}
+	}
+}
 
 func pluginCall(method string, raw json.RawMessage) (any, error) {
 	switch method {
 	case "plugin.register", "plugin.reconfigure":
+		lifecycle.Lock()
+		defer lifecycle.Unlock()
 		if active.Load() == nil {
 			config := os.Getenv("KEY_GUARD_CONFIG")
 			if config == "" {
@@ -36,21 +51,36 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 			if dir == "" {
 				dir = "plugins/data/key-guard"
 			}
-			active.CompareAndSwap(nil, openGuard(config, filepath.Join(dir, "state.json")))
+			g := openGuard(config, filepath.Join(dir, "state.json"))
+			k := startKeeper(g, dir)
+			g.keeper.Store(k)
+			g.subscribed = k != nil && k.client != nil
+			active.Store(g)
+		}
+		caps := map[string]bool{"frontend_auth_provider": true, "frontend_auth_provider_exclusive": true, "frontend_auth_provider_omit_body": true, "management_api": true}
+		if active.Load().subscribed {
+			caps["usage_plugin"] = true
 		}
 		return map[string]any{"schema_version": 13,
 			"metadata": map[string]string{
-				"Name": "Key Guard", "Version": "0.2.1", "Author": "Ujifman",
-				"GitHubRepository": "https://github.com/Ujifman/cpa-key-guard",
-				"Logo":             "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(shield)),
+				"Name": "Api Key Manager", "Version": "0.4.0", "Author": "Ujifman",
+				"GitHubRepository": "https://github.com/Ujifman/cpa-api-key-manager",
+				"Logo":             "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(logo)),
 				"Description":      "Client key management, access and persistent labels",
 			},
-			"capabilities": map[string]bool{"frontend_auth_provider": true, "frontend_auth_provider_exclusive": true, "frontend_auth_provider_omit_body": true, "management_api": true}}, nil
+			"capabilities": caps}, nil
+	case "usage.handle":
+		if g := active.Load(); g != nil {
+			if k := g.keeper.Load(); k != nil {
+				k.observe(raw)
+			}
+		}
+		return nil, nil
 	case "plugin.quiesce":
 		pluginShutdown()
 		return nil, nil
 	case "frontend_auth.identifier":
-		return map[string]string{"identifier": "key-guard"}, nil
+		return map[string]string{"identifier": "cpa-api-key-manager"}, nil
 	case "frontend_auth.authenticate":
 		var r request
 		g := active.Load()
@@ -60,24 +90,36 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 		return g.authenticate(r), nil
 	case "management.register":
 		return map[string]any{
-			"routes":    []map[string]string{{"Method": "GET", "Path": route}, {"Method": "PUT", "Path": route}},
-			"resources": []map[string]string{{"Path": "/ui", "Menu": "Key Guard", "Description": "Доступ и подписи клиентских ключей"}}}, nil
+			"routes": []map[string]string{
+				{"Method": "GET", "Path": route}, {"Method": "PUT", "Path": route},
+				{"Method": "GET", "Path": settingsRoute}, {"Method": "PUT", "Path": settingsRoute},
+				{"Method": "GET", "Path": keeperRoute}, {"Method": "POST", "Path": keeperRoute},
+			},
+			"resources": []map[string]string{{"Path": "/ui", "Menu": "Api Key Manager", "Description": "Доступ и подписи клиентских ключей"}}}, nil
 	case "management.handle":
 		var r managementRequest
 		if json.Unmarshal(raw, &r) != nil {
 			return apiError(400, "Некорректный запрос"), nil
 		}
-		if r.Method == "GET" && (r.Path == "/ui" || r.Path == "/v0/resource/plugins/key-guard/ui") {
+		if r.Method == "GET" && (r.Path == "/ui" || r.Path == "/v0/resource/plugins/cpa-api-key-manager/ui") {
+			if g := active.Load(); g != nil && g.keeper.Load() != nil {
+				return response(200, "text/html; charset=utf-8", bytes.Replace(page, []byte(`<html lang="ru">`), []byte(`<html lang="ru" data-keeper>`), 1)), nil
+			}
 			return response(200, "text/html; charset=utf-8", page), nil
-		}
-		if r.Path != route && r.Path != "/v0/management"+route {
-			return apiError(404, "Не найдено"), nil
 		}
 		g := active.Load()
 		if g == nil {
 			return apiError(503, "Плагин остановлен"), nil
 		}
-		return g.manage(r), nil
+		switch r.Path {
+		case route, "/v0/management" + route:
+			return g.manage(r), nil
+		case keeperRoute, "/v0/management" + keeperRoute:
+			return g.keeper.Load().status(r.Method), nil
+		case settingsRoute, "/v0/management" + settingsRoute:
+			return g.manageSettings(r), nil
+		}
+		return apiError(404, "Не найдено"), nil
 	}
 	return nil, errors.ErrUnsupported
 }

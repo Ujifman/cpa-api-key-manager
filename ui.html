@@ -2,7 +2,7 @@
 <html lang="ru">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Key Guard</title>
+  <title>Api Key Manager</title>
   <style id="palette">
     /* CPA variable names double as the allowlist for the embedded view. */
     :root {
@@ -151,8 +151,8 @@
       gap: 10px;
       letter-spacing: -0.4px;
     }
+    #logo svg { width: 100%; height: 100%; stroke: none; }
     .mark b {
-      background-color: var(--primary-solid);
       color: var(--primary-contrast);
       display: grid;
       place-items: center;
@@ -391,6 +391,16 @@
     .label input {
       padding: 6px 8px;
     }
+    .keeper-state {
+      display: inline-flex;
+      margin-left: 5px;
+      color: var(--text-tertiary);
+    }
+    .keeper-state[data-status='synced'] { color: var(--success-color); }
+    .keeper-state[data-status='error'] { color: var(--error-color); }
+    .keeper-state[data-status='conflict'],
+    .keeper-state[data-status='invalid'] { color: var(--warning-color); }
+    #keeper-note { color: var(--warning-color); margin: -12px 0 16px; }
     .actions {
       justify-content: flex-end;
       gap: 5px;
@@ -593,6 +603,13 @@
       }
     }
 
+    #settings { max-width: 640px; margin: 28px auto; }
+    #settings .card { padding: clamp(16px, 4vw, 28px); }
+    #settings small { display: block; margin-top: 6px; }
+    #settings input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--primary-solid); }
+    #settings .toggle { margin: 0; cursor: pointer; }
+    #settings .group { margin-top: 26px; justify-content: flex-end; flex-wrap: wrap; }
+    #keeper-restart { margin-top: 16px; color: var(--warning-color); }
     #login {
       margin: 8vh auto;
       padding: 26px;
@@ -622,8 +639,8 @@
   <div class="bar">
     <nav>
       <div class="mark">
-        <b id="logo"></b>
-        Key Guard
+        <b id="logo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#3016a5"/><path fill="white" fill-rule="evenodd" d="M16 2.5 21 5.3v6L17.4 13v9H20v2.5h-2.6V26H20v2.4h-2.6V30h-2.8V13L11 11.3v-6ZM18 8a2 2 0 1 0-4 0 2 2 0 1 0 4 0"/><path stroke="white" fill="none" stroke-width="2" stroke-linejoin="round" d="m9 12-5 4.5L9 21m14-9 5 4.5-5 4.5"/></svg></b>
+        Api Key Manager
         <small>CLIProxyAPI</small>
       </div>
       <div class="group" id="nav" hidden></div>
@@ -632,7 +649,7 @@
   <main>
     <p id="error" role="alert"></p>
     <form id="login" class="card">
-      <h2>Клиентские ключи</h2>
+      <h2>Подключение к CPA</h2>
       <input
         type="password"
         id="secret"
@@ -648,14 +665,44 @@
       </label>
       <small id="hint" hidden></small>
     </form>
+    <section id="settings" hidden>
+      <header>
+        <div>
+          <h1>Настройки Keeper</h1>
+          <p>Передавайте подписи ключей в CPA Usage Keeper.</p>
+        </div>
+      </header>
+      <form class="card" autocomplete="off">
+        <label class="toggle"><input type="checkbox" id="keeper-enabled" /> Синхронизировать подписи</label>
+        <p>Без Keeper управление ключами работает автономно.</p>
+        <div id="keeper-fields" hidden>
+          <label for="keeper-url">Адрес Keeper</label>
+          <input type="url" id="keeper-url" placeholder="http://127.0.0.1:8080" spellcheck="false" />
+          <small>Укажите адрес со стороны сервера CPA без /api/v1. Для удалённого сервера нужен HTTPS.</small>
+          <label for="keeper-password">Пароль Keeper</label>
+          <input type="password" id="keeper-password" autocomplete="new-password" />
+          <small id="keeper-password-hint"></small>
+          <label id="clear-option"><input type="checkbox" id="keeper-clear" /> Удалить сохранённый пароль</label>
+        </div>
+        <p role="status" id="keeper-restart" hidden>Чтобы начать синхронизацию, перезапустите CPA и обновите страницу.</p>
+        <div class="group">
+          <button type="button" class="outline" id="settings-back">К ключам</button>
+          <button type="submit" class="primary" id="settings-save">Сохранить</button>
+        </div>
+      </form>
+    </section>
     <div id="tools" hidden>
       <header>
         <div>
           <h1>Клиентские ключи</h1>
           <p>Управляйте доступом к API и подписями ключей.</p>
         </div>
-        <button class="primary" id="add"></button>
+        <div class="group">
+          <button class="outline" id="keeper-sync" hidden></button>
+          <button class="primary" id="add"></button>
+        </div>
       </header>
+      <p id="keeper-note" role="status" hidden></p>
       <div class="card">
         <div class="toolbar flex between">
           <div class="tabs"></div>
@@ -723,8 +770,8 @@
     const $ = (s) => document.querySelector(s),
       dialog = $('dialog')
     const paths = {
-      shield: 'M12 2 3.5 5.5V11q0 7 8.5 11 8.5-4 8.5-11V5.5Z M8 12l3 3 5-6',
       plus: 'M12 5v14 M5 12h14',
+      settings: 'M9 4l1-2h4l1 2 2 1 2.5-.2 2 3.5L20 11v2l1.5 2.7-2 3.5L17 19l-2 1-1 2h-4l-1-2-2-1-2.5.2-2-3.5L4 13v-2L2.5 8.3l2-3.5L7 5Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
       copy: 'M10 9h9q2 0 2 2v8q0 2-2 2h-9q-2 0-2-2v-8q0-2 2-2Z M15 6V5q0-2-2-2H5Q3 3 3 5v8q0 2 2 2h.5',
       pen: 'M4 16 16.8 3.2a2 2 0 0 1 2.8 0l1 1a2 2 0 0 1 0 2.8L7.8 19.8 3 21Z M14.5 5.5l4 4',
       trash: 'M3 6h18 M9 6V3h6v3 M5 6l1 14q0 1 2 1h8q2 0 2-1l1-14 M10 10v7 M14 10v7',
@@ -747,11 +794,122 @@
       '">' +
       icon(i) +
       '</button>'
-    $('#logo').innerHTML = icon('shield')
-    $('#nav').innerHTML = btn('refresh', 'Обновить список') + btn('exit', 'Выйти')
+    $('#nav').innerHTML = btn('refresh', 'Обновить список') + btn('settings', 'Настройки Keeper', 'settings') + btn('exit', 'Выйти')
     $('#nav').firstElementChild.id = 'refresh'
     $('#nav').lastElementChild.id = 'logout'
     $('#add').innerHTML = icon('plus') + 'Создать ключ'
+    let hasKeeper = document.documentElement.hasAttribute('data-keeper')
+    let keeperStatus = {}, keeperTimer, keeperSession = 0
+    const keeperMessages = {
+      synced: 'Подпись синхронизирована',
+      waiting: 'Ожидание статистики по ключу',
+      busy: 'Синхронизация',
+      invalid: 'Допустимо до 128 символов без управляющих знаков',
+      conflict: 'Проверьте привязку или существующую подпись в Keeper',
+    }
+    function showKeeperState() {
+      const { error, busy, keys } = keeperStatus
+      $('#keeper-note').hidden = !error
+      $('#keeper-note').textContent = error ? 'Синхронизация с Keeper: ' + error : ''
+      $('#keeper-sync').setAttribute('aria-busy', String(!!busy))
+      for (const badge of document.querySelectorAll('.keeper-state')) {
+        const status = error ? 'error' : busy ? 'busy' : keys?.[badge.closest('.row').dataset.id] || 'waiting'
+        if (badge.dataset.status !== status) {
+          badge.dataset.status = status
+          badge.innerHTML = icon(status === 'synced' ? 'ok' : status === 'busy' ? 'refresh' : 'info')
+        }
+        badge.dataset.tip = 'Keeper · ' + (error || keeperMessages[status])
+        badge.setAttribute('aria-label', badge.dataset.tip)
+        if (badge === tipTarget && !tip.hidden) showTooltip(badge)
+      }
+    }
+    async function pollKeeper(manual = false) {
+      if (!hasKeeper || !token || $('#tools').hidden) return
+      clearTimeout(keeperTimer)
+      const session = ++keeperSession
+      try {
+        const status = await request('/v0/management/plugins/cpa-api-key-manager/keeper', manual ? 'POST' : 'GET')
+        if (session !== keeperSession) return
+        keeperStatus = status
+        if (manual && status.busy) notify('Синхронизация запущена')
+      } catch {
+        if (session !== keeperSession) return
+        keeperStatus = { error: 'Не удалось получить состояние' }
+      }
+      showKeeperState()
+      keeperTimer = setTimeout(pollKeeper, keeperStatus.busy ? 1500 : 10000)
+    }
+    $('#keeper-sync').hidden = !hasKeeper
+    $('#keeper-sync').innerHTML = icon('refresh') + 'Keeper'
+    $('#keeper-sync').dataset.tip = 'Синхронизировать подписи с Keeper'
+    $('#keeper-sync').onclick = () => pollKeeper(true)
+
+    const settingsPath = '/v0/management/plugins/cpa-api-key-manager/keeper/settings'
+    const enabled = $('#keeper-enabled'), address = $('#keeper-url'), password = $('#keeper-password')
+    const clearPassword = $('#keeper-clear')
+    let savedSettings
+    function updateFields() {
+      $('#keeper-fields').hidden = !enabled.checked
+      address.required = enabled.checked
+      address.type = enabled.checked ? 'url' : 'text'
+      const keep = savedSettings.hasPassword && address.value.trim() === savedSettings.url
+      $('#clear-option').hidden = !keep
+      if (!keep) clearPassword.checked = false
+      password.placeholder = keep && !clearPassword.checked ? 'Пароль сохранён' : 'Необязательно'
+      $('#keeper-password-hint').textContent = keep
+        ? 'Оставьте поле пустым, чтобы сохранить текущий пароль.'
+        : 'При смене адреса введите пароль заново. Для открытого доступа оставьте поле пустым.'
+      $('#keeper-restart').hidden = !savedSettings.restartRequired || !enabled.checked
+    }
+    function fillSettings(data) {
+      savedSettings = data
+      enabled.checked = data.enabled
+      address.value = data.url
+      password.value = ''
+      clearPassword.checked = false
+      updateFields()
+    }
+    function closeSettings() {
+      $('#settings').hidden = true
+      $('#refresh').hidden = $('.settings').hidden = false
+      password.value = address.value = ''
+      savedSettings = null
+    }
+    function backToKeys() {
+      closeSettings()
+      $('#tools').hidden = false
+      render()
+      pollKeeper()
+    }
+    enabled.onchange = address.oninput = updateFields
+    clearPassword.onchange = () => {
+      password.value = ''
+      updateFields()
+    }
+    password.oninput = () => { clearPassword.checked = false }
+    $('.settings').onclick = () => run(async () => {
+      fillSettings(await request(settingsPath))
+      clearTimeout(keeperTimer)
+      keeperSession++
+      $('#tools').hidden = $('#refresh').hidden = $('.settings').hidden = true
+      $('#settings').hidden = false
+    })
+    $('#settings-back').onclick = () => run(backToKeys)
+    $('#settings form').onsubmit = (e) => {
+      e.preventDefault()
+      run(async () => {
+        const change = { enabled: enabled.checked, url: enabled.checked ? address.value.trim() : savedSettings.url }
+        if (enabled.checked && (password.value || clearPassword.checked)) change.password = password.value
+        const data = await request(settingsPath, 'PUT', change)
+        fillSettings(data)
+        hasKeeper = data.enabled && !data.restartRequired
+        $('#keeper-sync').hidden = !hasKeeper
+        $('#keeper-note').hidden = true
+        keeperStatus = {}
+        notify('Настройки сохранены')
+        if (!data.restartRequired) backToKeys()
+      })
+    }
     $('.search').insertAdjacentHTML('afterbegin', icon('search'))
     $('#info').insertAdjacentHTML('afterbegin', icon('info'))
     let items = []
@@ -764,19 +922,48 @@
       timer = setTimeout(() => ($('#toast').hidden = true), 2400)
     }
     const tip = $('#tip')
-    function tooltip(e) {
-      const b = e.target.closest('[data-tip]')
-      if (!b || dialog.open) return (tip.hidden = true)
+    const tooltipDelay = 3000
+    let tipTimer, tipTarget
+    function hideTooltip() {
+      clearTimeout(tipTimer)
+      tipTarget = null
+      tip.hidden = true
+    }
+    function showTooltip(b) {
+      if (dialog.open || !b.matches(':hover, :focus') || !b.getClientRects().length) return hideTooltip()
+      const r = b.getBoundingClientRect()
+      if (r.bottom <= 0 || r.top >= innerHeight) return hideTooltip()
       tip.textContent = b.dataset.tip
       tip.hidden = false
-      const r = b.getBoundingClientRect(),
-        m = tip.offsetWidth / 2 + 6
+      const m = tip.offsetWidth / 2 + 6
       tip.style.left = Math.max(m, Math.min(innerWidth - m, r.x + r.width / 2)) + 'px'
       tip.style.top = (r.y > 42 ? r.y - 36 : r.bottom + 6) + 'px'
     }
-    for (const ev of ['mouseover', 'focusin']) document.addEventListener(ev, tooltip)
-    for (const ev of ['mouseout', 'focusout', 'click', 'scroll'])
-      document.addEventListener(ev, () => (tip.hidden = true))
+    function scheduleTooltip(target) {
+      if (target === tipTarget) return
+      hideTooltip()
+      if (!target || dialog.open) return
+      tipTarget = target
+      tipTimer = setTimeout(() => showTooltip(target), tooltipDelay)
+    }
+    // Track the control itself, even when its SVG children change.
+    for (const ev of ['pointerover', 'pointermove', 'focusin']) {
+      document.addEventListener(ev, (e) => scheduleTooltip(e.target.closest('[data-tip]')))
+    }
+    document.addEventListener('pointerleave', (e) => {
+      if (e.target === tipTarget) hideTooltip()
+    }, true)
+    document.addEventListener('focusout', (e) => {
+      if (e.target === tipTarget && !tipTarget.matches(':hover')) hideTooltip()
+    })
+    document.addEventListener('click', hideTooltip, true)
+    // Scrolling can leave the pointer on the same button without another enter event.
+    function repositionTooltip() {
+      if (tipTarget && !tip.hidden) showTooltip(tipTarget)
+    }
+    document.addEventListener('scroll', repositionTooltip, true)
+    window.addEventListener('resize', repositionTooltip)
+    window.addEventListener('blur', hideTooltip)
     function render() {
       const q = $('.search input').value.trim().toLowerCase()
       $('.tabs').innerHTML = ['Все', 'Активные', 'Отключённые']
@@ -822,6 +1009,7 @@
         const label = el.querySelector('.label'),
           name = label.querySelector('span')
         name.textContent = x.label || 'Без подписи'
+        if (hasKeeper) label.insertAdjacentHTML('beforeend', '<span class="keeper-state" tabindex="0" role="img"></span>')
         if (!x.label) name.className = 'muted'
         const [edit, copy, toggle, del] = el.querySelectorAll('button')
         edit.onclick = () => {
@@ -853,6 +1041,7 @@
         del.onclick = () => openModal(x)
         $('#rows').append(el)
       }
+      if (hasKeeper) showKeeperState()
       if (!$('#rows').children.length)
         $('#rows').innerHTML = '<div class="empty muted">Нет подходящих ключей</div>'
     }
@@ -949,6 +1138,10 @@
       remembered = true
     }
     async function logout() {
+      closeSettings()
+      clearTimeout(keeperTimer)
+      keeperSession++
+      keeperStatus = {}
       token = ''
       if (dialog.open) dialog.close()
       items = []
@@ -969,7 +1162,7 @@
         remembered = false
       }
     }
-    const guardPath = '/v0/management/plugins/key-guard/keys'
+    const guardPath = '/v0/management/plugins/cpa-api-key-manager/keys'
     const keysPath = '/v0/management/api-keys'
     async function request(path, method = 'GET', data) {
       const response = await fetch(path, {
@@ -984,7 +1177,7 @@
         throw Error('CPA отклонил авторизацию. Введите ключ управления заново.')
       }
       if (!response.ok) {
-        const details = path === guardPath ? await response.json().catch(() => ({})) : {}
+        const details = path === guardPath || path === settingsPath ? await response.json().catch(() => ({})) : {}
         throw Error(details.error || 'Ошибка CPA ' + response.status)
       }
       return response.json()
@@ -1013,21 +1206,26 @@
       $('#tools').hidden = false
       $('#nav').hidden = false
       render()
+      pollKeeper()
     }
     async function update(item, change) {
       const next = await request(guardPath, 'PUT', { id: item.id, ...change })
       Object.assign(item, next)
       render()
+      if (hasKeeper && 'label' in change) {
+        clearTimeout(keeperTimer)
+        keeperTimer = setTimeout(pollKeeper, 500)
+      }
     }
     const hex = (bytes) => Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('')
     async function fingerprint(key) {
-      if (!crypto.subtle) throw Error('Для сверки ключа откройте Key Guard по HTTPS или на localhost.')
+      if (!crypto.subtle) throw Error('Для сверки ключа откройте Api Key Manager по HTTPS или на localhost.')
       const bytes = new TextEncoder().encode(key.trim())
       return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
     }
     // Resolve against the live CPA list, never the filtered table or a cached row number.
     async function resolveKey(item) {
-      if (!crypto.subtle) throw Error('Для сверки ключа откройте Key Guard по HTTPS или на localhost.')
+      if (!crypto.subtle) throw Error('Для сверки ключа откройте Api Key Manager по HTTPS или на localhost.')
       const keys = (await request(keysPath))['api-keys'] || []
       const ids = await Promise.all(keys.map(fingerprint))
       const index = ids.indexOf(item.id)
@@ -1038,7 +1236,7 @@
     }
     async function copyKey(item) {
       if (!navigator.clipboard?.writeText)
-        throw Error('Для копирования откройте Key Guard по HTTPS или на localhost.')
+        throw Error('Для копирования откройте Api Key Manager по HTTPS или на localhost.')
       const { key } = await resolveKey(item)
       try {
         await navigator.clipboard.writeText(key)

@@ -1,11 +1,12 @@
 #!/bin/bash
 set -euo pipefail
-lib=$(realpath dist/key-guard.so)
+unset CPA_KEY_GUARD_KEEPER_URL
+lib=$(realpath dist/cpa-api-key-manager.so)
 export KEY_GUARD_CONFIG=config.yaml CPA_KEY_GUARD_DATA="custom data"
 dir=$(mktemp -d)
 cd "$dir"
 mkdir -p plugins/linux/amd64
-cp "$lib" plugins/linux/amd64/
+cp "$lib" plugins/linux/amd64/cpa-api-key-manager.so
 cat >config.yaml <<'EOF'
 config-version: 8
 server:
@@ -19,11 +20,11 @@ plugins:
   enabled: true
   dir: plugins
   configs:
-    key-guard:
+    cpa-api-key-manager:
       enabled: true
 EOF
 base=http://127.0.0.1:8317
-url=$base/v0/management/plugins/key-guard/keys
+url=$base/v0/management/plugins/cpa-api-key-manager/keys
 api(){ curl -fsS -H 'Authorization: Bearer test-management' "$@" "$url"; }
 start(){
  "${CPA_BIN:-/go/cpa}" -config config.yaml -local-model >log 2>&1 &
@@ -38,13 +39,16 @@ check(){
  test "$code" = "$1"
 }
 start
-curl -fsS "$base/v0/resource/plugins/key-guard/ui" -o ui.html
-grep -q 'Клиентские ключи' ui.html
+curl -fsS "$base/v0/resource/plugins/cpa-api-key-manager/ui" -o ui.html
+grep -q '<h2>Подключение к CPA</h2>' ui.html
+grep -q '<h1>Клиентские ключи</h1>' ui.html
 grep -q 'Создать ключ' ui.html
 management(){ curl -fsS -H 'Authorization: Bearer test-management' -H 'Content-Type: application/json' "$@"; }
 management "$base/v0/management/plugins" -o plugins.json
+if grep -q '<html lang="ru" data-keeper' ui.html; then exit 1; fi
+management "${url%/keys}/keeper" | grep -q '"enabled":false'
 grep -q 'data:image/svg+xml;base64,' plugins.json
-check 401 'X-Api-Key: test-client-one' /v0/management/plugins/key-guard/keys
+check 401 'X-Api-Key: test-client-one' /v0/management/plugins/cpa-api-key-manager/keys
 check 200 'Authorization: Bearer test-client-one' /v1/models
 keys=$base/v0/management/api-keys
 added=$(printf test-client-three | sha256sum | cut -d' ' -f1)
