@@ -40,7 +40,7 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 		}
 		return map[string]any{"schema_version": 13,
 			"metadata": map[string]string{
-				"Name": "Key Guard", "Version": "0.2.0", "Author": "Ujifman",
+				"Name": "Key Guard", "Version": "0.2.1", "Author": "Ujifman",
 				"GitHubRepository": "https://github.com/Ujifman/cpa-key-guard",
 				"Logo":             "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(shield)),
 				"Description":      "Client key management, access and persistent labels",

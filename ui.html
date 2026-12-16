@@ -3,21 +3,114 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Key Guard</title>
+  <style id="palette">
+    /* CPA variable names double as the allowlist for the embedded view. */
+    :root {
+      color-scheme: light;
+      --bg-secondary: #f5f7fb;
+      --bg-primary: #fff;
+      --bg-tertiary: var(--bg-secondary);
+      --bg-hover: #fafbfe;
+      --bg-error-light: #fff0ef;
+      --floating-surface: var(--bg-primary);
+      --floating-shadow: 0 20px 70px #11213930;
+      --shadow: 0 3px 8px #1c315305;
+      --text-primary: #19253b;
+      --text-secondary: #627089;
+      --text-tertiary: #72829b;
+      --border-color: #e1e6ef;
+      --border-primary: #d6deea;
+      --primary-color: #285ad8;
+      --primary-solid: var(--primary-color);
+      --primary-solid-hover: #204bc1;
+      --primary-contrast: #fff;
+      --primary-10: #edf2fa;
+      --primary-30: #9dbaff;
+      --count-badge-bg: var(--primary-10);
+      --count-badge-text: var(--primary-color);
+      --muted-bg: var(--bg-tertiary);
+      --success-color: #078356;
+      --success-badge-bg: #e6f7ee;
+      --success-badge-text: #08734f;
+      --warning-color: #b45309;
+      --error-color: #b52230;
+      --danger-color: var(--error-color);
+    }
+    :root[data-theme='dark'] {
+      color-scheme: dark;
+      --bg-secondary: #141a25;
+      --bg-primary: #1d2636;
+      --bg-tertiary: #222e42;
+      --bg-hover: #263248;
+      --bg-error-light: #512936;
+      --floating-shadow: 0 20px 70px #0006;
+      --text-primary: #e5eafa;
+      --text-secondary: #afbdd4;
+      --text-tertiary: #a4b3ce;
+      --border-color: #364258;
+      --border-primary: var(--border-color);
+      --primary-color: #aecaff;
+      --primary-solid: #3566de;
+      --primary-solid-hover: #2e57b8;
+      --primary-10: #253d63;
+      --primary-30: #7097dc;
+      --muted-bg: #313e54;
+      --success-color: #8ce5b9;
+      --success-badge-bg: #183f38;
+      --success-badge-text: var(--success-color);
+      --warning-color: #eda93a;
+      --error-color: #ff9797;
+    }
+  </style>
+  <script>
+    // Apply the host palette before first paint. Cross-origin frames use the system preference.
+    function followTheme() {
+      const root = document.documentElement
+      const system = matchMedia('(prefers-color-scheme: dark)')
+      let host
+      try {
+        if (window.parent !== window) host = window.parent.document.documentElement
+      } catch {
+        // The browser isolates a management panel served from a different origin.
+      }
+      const defaults = document.getElementById('palette').sheet.cssRules[0].style
+      const names = Array.from(defaults).filter((name) => name.startsWith('--'))
+      function sync() {
+        const palette = host && window.parent.getComputedStyle(host)
+        const theme = host?.dataset.theme
+        // CPA removes data-theme for its standard light theme.
+        const embedded = theme || palette?.getPropertyValue('--bg-primary').trim()
+        root.dataset.theme = embedded ? theme || 'light' : system.matches ? 'dark' : 'light'
+        if (!palette) return
+        for (const name of names) {
+          const value = palette.getPropertyValue(name).trim()
+          if (value) root.style.setProperty(name, value)
+          else root.style.removeProperty(name)
+        }
+      }
+      sync()
+      system.addEventListener('change', sync)
+      if (host) {
+        new MutationObserver(sync).observe(host, {
+          attributes: true,
+          attributeFilter: ['data-theme', 'class', 'style'],
+        })
+      }
+    }
+    followTheme()
+  </script>
   <style>
     * {
       box-sizing: border-box;
     }
     body {
       margin: 0;
-      background: #f5f7fb;
-      color: #19253b;
+      background-color: var(--bg-secondary);
+      color: var(--text-primary);
       font:
         14px/1.5 'Segoe UI',
         Arial,
         sans-serif;
-      --line: #e1e6ef;
-      --blue: #285ad8;
-      --gray: #627089;
     }
     main,
     nav {
@@ -49,8 +142,8 @@
       height: 68px;
     }
     .bar {
-      background: white;
-      border-bottom: 1px solid var(--line);
+      background-color: var(--bg-primary);
+      border-bottom: 1px solid var(--border-color);
     }
     .mark {
       font-size: 18px;
@@ -59,8 +152,8 @@
       letter-spacing: -0.4px;
     }
     .mark b {
-      background: var(--blue);
-      color: white;
+      background-color: var(--primary-solid);
+      color: var(--primary-contrast);
       display: grid;
       place-items: center;
       width: 34px;
@@ -70,7 +163,7 @@
     .mark small {
       font-weight: 500;
       letter-spacing: 0;
-      border-left: 1px solid var(--line);
+      border-left: 1px solid var(--border-color);
       margin-left: 7px;
       padding-left: 17px;
       font-size: 13px;
@@ -98,7 +191,7 @@
     small,
     .muted,
     p {
-      color: var(--gray);
+      color: var(--text-secondary);
     }
     p {
       margin-top: 5px;
@@ -131,51 +224,51 @@
       white-space: nowrap;
     }
     button:hover {
-      background: #edf2fa;
-      color: var(--blue);
+      background-color: var(--primary-10);
+      color: var(--primary-color);
     }
     .primary,
     .primary:hover {
-      color: white;
-      background: var(--blue);
+      color: var(--primary-contrast);
+      background-color: var(--primary-solid);
       min-height: 41px;
       padding: 0 17px;
-      box-shadow: 0 2px 3px #294bb51c;
+      box-shadow: var(--shadow);
     }
     .primary:hover {
-      background: #204bc1;
+      background-color: var(--primary-solid-hover);
     }
     .ico {
       width: 34px;
       height: 34px;
       min-height: 34px;
       padding: 0;
-      color: #586880;
+      color: var(--text-secondary);
     }
     .danger {
-      color: #c24249;
+      color: var(--danger-color);
     }
     .danger:hover {
-      color: #b52230;
-      background: #fff0ef;
+      color: var(--error-color);
+      background-color: var(--bg-error-light);
     }
     .start {
-      color: #078356;
+      color: var(--success-color);
     }
     .start:hover {
-      background: #e5f7ef;
-      color: #07754e;
+      background-color: var(--success-badge-bg);
+      color: var(--success-badge-text);
     }
     .outline {
-      background: white;
-      border-color: #d8dfeb;
+      background-color: var(--bg-primary);
+      border-color: var(--border-primary);
       min-height: 40px;
     }
     .card,
     dialog {
-      background: white;
-      border: 1px solid var(--line);
-      box-shadow: 0 3px 8px #1c315305;
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow);
       border-radius: 15px;
     }
     .card {
@@ -190,7 +283,7 @@
     }
     .tabs button {
       font-size: 13px;
-      color: var(--gray);
+      color: var(--text-secondary);
       padding: 0 12px;
     }
     .tabs b {
@@ -198,13 +291,13 @@
       opacity: 0.8;
     }
     .tabs .selected {
-      background: #ebf1ff;
-      color: #2156d6;
+      background-color: var(--count-badge-bg);
+      color: var(--count-badge-text);
     }
     .search,
     input {
-      background: white;
-      border: 1px solid #d6deea;
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-primary);
       border-radius: 8px;
       padding: 9px 12px;
       min-width: 0;
@@ -213,21 +306,21 @@
     .search {
       width: 268px;
       gap: 9px;
-      color: var(--gray);
+      color: var(--text-secondary);
     }
     .search input {
       padding: 0;
       border: 0;
       outline: none;
-      color: #19253b;
+      color: var(--text-primary);
     }
     input::placeholder {
-      color: #8190a7;
+      color: var(--text-tertiary);
     }
     .search:focus-within,
     input:focus-visible,
     button:focus-visible {
-      outline: 2px solid #9dbaff;
+      outline: 2px solid var(--primary-30);
       outline-offset: 1px;
     }
     .row {
@@ -235,17 +328,17 @@
       grid-template-columns: 30% 34% 18% 18%;
       align-items: center;
       min-height: 54px;
-      border-top: 1px solid #edf0f5;
+      border-top: 1px solid var(--border-color);
       padding: 0 14px;
     }
     .row:hover {
-      background: #fafbfe;
+      background-color: var(--bg-hover);
     }
     .heading,
     .heading:hover {
       min-height: 40px;
-      background: #f5f7fb;
-      color: var(--gray);
+      background-color: var(--bg-tertiary);
+      color: var(--text-secondary);
       font-size: 12px;
       font-weight: 600;
       border: 0;
@@ -272,7 +365,7 @@
       font:
         12px/1.45 Consolas,
         monospace;
-      color: #79879e;
+      color: var(--text-tertiary);
     }
     .label {
       gap: 2px;
@@ -286,11 +379,11 @@
     }
     .label .ico {
       flex: none;
-      color: #72829b;
+      color: var(--text-tertiary);
       width: 30px;
     }
     .label .ico:hover {
-      color: var(--blue);
+      color: var(--primary-color);
     }
     .label svg {
       width: 16px;
@@ -311,7 +404,7 @@
       position: absolute;
       left: -7px;
       height: 17px;
-      border-left: 1px solid var(--line);
+      border-left: 1px solid var(--border-color);
     }
     .pill {
       font-size: 12px;
@@ -319,8 +412,8 @@
       gap: 7px;
       padding: 4px 10px;
       width: max-content;
-      background: #e6f7ee;
-      color: #08734f;
+      background-color: var(--success-badge-bg);
+      color: var(--success-badge-text);
       border-radius: 20px;
     }
     .pill:before {
@@ -328,14 +421,14 @@
       width: 7px;
       height: 7px;
       border-radius: 50%;
-      background: #15a372;
+      background-color: var(--success-color);
     }
     .off {
-      color: #606d82;
-      background: #edf0f5;
+      color: var(--text-secondary);
+      background-color: var(--muted-bg);
     }
     .off:before {
-      background: #8996aa;
+      background-color: var(--text-tertiary);
     }
     .empty {
       padding: 52px;
@@ -343,7 +436,7 @@
     }
     footer {
       margin: 18px 2px 32px;
-      color: var(--gray);
+      color: var(--text-secondary);
       font-size: 13px;
       gap: 8px;
     }
@@ -354,14 +447,15 @@
       gap: 7px;
     }
     dialog {
+      background-color: var(--floating-surface);
       padding: 25px;
       border: 0;
-      box-shadow: 0 20px 70px #11213930;
+      box-shadow: var(--floating-shadow);
       width: min(510px, 94vw);
       color: inherit;
     }
     dialog::backdrop {
-      background: #0e1e3d62;
+      background: rgb(0 0 0 / 38%);
       backdrop-filter: blur(2px);
     }
     label {
@@ -379,8 +473,8 @@
     }
     .red,
     .red:hover {
-      background: #c23240;
-      color: white;
+      background-color: var(--danger-color);
+      color: var(--bg-primary);
     }
     .meter {
       display: flex;
@@ -390,7 +484,7 @@
     .meter i {
       height: 4px;
       flex: 1;
-      background: #e6ebf3;
+      background-color: var(--border-color);
       border-radius: 5px;
     }
     #value {
@@ -398,12 +492,9 @@
         14px/1.6 Consolas,
         monospace;
     }
-    .warn {
-      color: #b52230;
-    }
     .summary {
       padding: 14px;
-      background: #f5f7fb;
+      background-color: var(--bg-tertiary);
       border-radius: 9px;
       margin: 18px 0;
       overflow-wrap: anywhere;
@@ -412,8 +503,8 @@
     #toast {
       position: fixed;
       z-index: 10;
-      background: #19253b;
-      color: white;
+      background-color: var(--text-primary);
+      color: var(--bg-primary);
       padding: 6px 11px;
       font-size: 12px;
       border-radius: 7px;
@@ -517,81 +608,15 @@
     #remember {
       width: 17px;
       height: 17px;
-      accent-color: var(--blue);
+      accent-color: var(--primary-solid);
     }
     #error:not(:empty),
     #modalError:not(:empty) {
       margin-top: 16px;
-      color: #b52230;
+      color: var(--error-color);
     }
     #login input[type='password'] {
       height: 43px;
-    }
-    @media (prefers-color-scheme: dark) {
-      body {
-        color-scheme: dark;
-        background: #141a25;
-        color: #e5eafa;
-        --line: #364258;
-        --gray: #afbdd4;
-        --blue: #3566de;
-      }
-      .bar,
-      .card,
-      dialog,
-      .outline,
-      .search,
-      input {
-        background: #1d2636;
-        border-color: var(--line);
-      }
-      .row {
-        border-color: var(--line);
-      }
-      .heading,
-      .heading:hover,
-      .summary,
-      .row:hover {
-        background: #222e42;
-      }
-      button:hover,
-      .tabs .selected,
-      .label .ico:hover {
-        background: #253d63;
-        color: #aecaff;
-      }
-      .ico,
-      .label .ico,
-      .search input,
-      .key small {
-        color: #c3d0e7;
-      }
-      .pill,
-      .start:hover {
-        background: #183f38;
-        color: #8ce5b9;
-      }
-      .start {
-        color: #8ce5b9;
-      }
-      .off {
-        background: #313e54;
-        color: #c0cde2;
-      }
-      .danger,
-      #error:not(:empty),
-      #modalError:not(:empty) {
-        color: #ff9797;
-      }
-      .danger:hover {
-        background: #512936;
-        color: #ffb5bd;
-      }
-      #tip,
-      #toast {
-        background: #e5ebf5;
-        color: #182236;
-      }
     }
   </style>
   <div class="bar">
@@ -851,13 +876,10 @@
           const value = input.value.trim()
           const n = Math.min(value.length, new Set(value).size * 3),
             level = !n ? 0 : n < 10 ? 1 : n < 16 ? 2 : n < 24 ? 3 : 4
-          document
-            .querySelectorAll('.meter i')
-            .forEach(
-              (e, i) =>
-                (e.style.background =
-                  i < level ? ['', '#da4955', '#e3a124', '#34a878', '#159666'][level] : ''),
-            )
+          const color = level === 1 ? '--error-color' : level === 2 ? '--warning-color' : '--success-color'
+          document.querySelectorAll('.meter i').forEach((bar, i) => {
+            bar.style.backgroundColor = i < level ? 'var(' + color + ')' : ''
+          })
           $('#strength').textContent = [
             'Введите ключ или сгенерируйте случайный',
             'Слабый',
