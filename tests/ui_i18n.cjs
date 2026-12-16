@@ -38,13 +38,14 @@ async function testPage() {
     check(document.documentElement.lang === expected, 'browser fallback ' + source)
   }
   const sample = 'Без подписи <span>中</span>'
+  const dataDir = '/plugins/data/<em>測試</em>/' + 'a'.repeat(100)
   const json = data => ({ ok: true, json: async () => data })
   window.fetch = async path => {
     if (path === managerPath) return json([
       { id: 'one', mask: '***1', label: sample, disabled: true },
       { id: 'two', mask: '***2', label: '', disabled: false },
     ])
-    if (path === settingsPath) return json({ enabled: true, url: 'https://example.org', hasPassword: true })
+    if (path === settingsPath) return json({ enabled: true, url: 'https://example.org', hasPassword: true, dataDir })
     return json({ error: 'Keeper returned HTTP 503' })
   }
   $('#secret').value = 'demo'
@@ -82,6 +83,12 @@ async function testPage() {
   dialog.close()
   $('.settings').click()
   await pause()
+  for (const code of Object.keys(titles)) {
+    change(code)
+    check(!$('#storage').hidden && $('#storage span').textContent === messages[code].dataDir, 'data directory label')
+    check($('#data-dir').textContent === dataDir && !$('#data-dir').childElementCount, 'literal data directory')
+    check(document.body.scrollWidth <= innerWidth, 'data directory causes horizontal overflow')
+  }
   $('#keeper-password').value = 'draft'
   change('en')
   check($('#keeper-password').value === 'draft', 'Keeper draft preserved')

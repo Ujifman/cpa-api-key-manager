@@ -3,14 +3,14 @@ set -euo pipefail
 unset CPA_API_KEY_MANAGER_KEEPER_URL
 lib=$(realpath "${PLUGIN_LIB:-dist/cpa-api-key-manager.so}")
 arch=$(go env GOARCH)
-export CPA_API_KEY_MANAGER_CONFIG=config.yaml CPA_API_KEY_MANAGER_DATA_DIR="custom data"
+unset CPA_API_KEY_MANAGER_CONFIG CPA_API_KEY_MANAGER_DATA_DIR
 dir=$(mktemp -d)
 cd "$dir"
-mkdir -p "plugins/linux/$arch"
-cp "$lib" "plugins/linux/$arch"/cpa-api-key-manager.so
+mkdir -p "installed plugins/linux/$arch"
+cp "$lib" "installed plugins/linux/$arch"/cpa-api-key-manager.so
 management_key=$(cat /proc/sys/kernel/random/uuid)
 client_key=$(cat /proc/sys/kernel/random/uuid)
-cat >config.yaml <<EOF
+cat >service.yaml <<EOF
 config-version: 8
 server:
   host: "127.0.0.1"
@@ -22,7 +22,7 @@ access:
   api-keys: [$client_key, test-client-two]
 plugins:
   enabled: true
-  dir: plugins
+  dir: "$dir/installed plugins"
   configs:
     cpa-api-key-manager:
       enabled: true
@@ -31,7 +31,7 @@ base=http://127.0.0.1:8317
 url=$base/v0/management/plugins/cpa-api-key-manager/keys
 api(){ curl -fsS -H "Authorization: Bearer $management_key" "$@" "$url"; }
 start(){
- "${CPA_BIN:-/go/cpa}" -config config.yaml -local-model >log 2>&1 &
+ "${CPA_BIN:-/go/cpa}" -config="$dir/service.yaml" -local-model >log 2>&1 &
  pid=$!
  for i in {1..50};do if curl -s "$base/" >/dev/null;then break;fi;sleep .2;done
 }
@@ -77,7 +77,7 @@ api | grep -q "$id"
 update(){ api -X PUT -H 'Content-Type: application/json' --data "{\"id\":\"$id\",$1}"; }
 update '"disabled":true'
 update '"label":"Команда"'
-test -s "$CPA_API_KEY_MANAGER_DATA_DIR/state.json"
+test -s "installed plugins/data/api-key-manager/state.json"
 test ! -e plugins/data/api-key-manager/state.json
 check 403 "Authorization: Bearer $client_key" /v1/models
 check 403 "X-Goog-Api-Key: $client_key" /v1beta/models
@@ -86,10 +86,14 @@ check 403 '' "/v1/models?key=$client_key"
 check 403 '' "/v1/models?auth_token=$client_key"
 check 200 'X-Api-Key: test-client-two' /v1/models
 kill "$pid";wait "$pid" || true
+export CPA_API_KEY_MANAGER_CONFIG="$dir/service.yaml" CPA_API_KEY_MANAGER_DATA_DIR="$dir/custom data"
+mv "installed plugins/data/api-key-manager" "$CPA_API_KEY_MANAGER_DATA_DIR"
 start
 api | grep -q 'Команда'
 check 403 "Authorization: Bearer $client_key" /v1/models
 update '"disabled":false'
+test -s "$CPA_API_KEY_MANAGER_DATA_DIR/state.json"
+test ! -e "installed plugins/data/api-key-manager/state.json"
 check 200 "Authorization: Bearer $client_key" /v1/models
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $client_key" -d '{}' "$base/v1/chat/completions")
 test "$code" != 403

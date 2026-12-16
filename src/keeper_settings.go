@@ -96,7 +96,11 @@ func (g *guard) manageSettings(r managementRequest) managementResponse {
 		cfg.URL = ""
 	}
 	hasPassword := cfg.Password != "" || (cfg.environmentPassword() && (os.Getenv("CPA_API_KEY_MANAGER_KEEPER_PASSWORD_FILE") != "" || os.Getenv("CPA_API_KEY_MANAGER_KEEPER_PASSWORD") != ""))
-	return apiJSON(200, map[string]any{"enabled": cfg.Enabled, "url": cfg.URL, "hasPassword": hasPassword, "restartRequired": cfg.Enabled && !g.subscribed})
+	return apiJSON(200, map[string]any{
+		"enabled": cfg.Enabled, "url": cfg.URL, "hasPassword": hasPassword,
+		"restartRequired": cfg.Enabled && !g.subscribed,
+		"dataDir":         filepath.Dir(g.file),
+	})
 }
 
 func (cfg keeperSettings) environmentPassword() bool {

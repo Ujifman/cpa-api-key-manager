@@ -21,36 +21,42 @@ unit=${1:-cpa.service}
 main_pid() { systemctl show "$unit" -p MainPID --value; }
 pid=$(main_pid)
 [[ $pid =~ ^[1-9][0-9]*$ ]] || fail "Start this service first: $unit"
-cwd=$(readlink -e "/proc/$pid/cwd")
 owner=$(stat -c '%u:%g' "/proc/$pid")
 drop=/etc/systemd/system/$unit.d/90-api-key-manager.conf
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 
 # Keep keys and YAML content out of the console.
-python3 -I - "$pid" "$cwd" "$tmp" "$lib" "$arch" <<'PY'
+cat >"$tmp/inspect_service.py" <<'PY'
 import os, sys
 from pathlib import Path
 import yaml
 
 proc = Path('/proc') / sys.argv[1]
-cwd, tmp, lib = map(Path, sys.argv[2:5])
-arch = sys.argv[5]
-machine = {"amd64": 62, "arm64": 183}[arch]
-binary = lib.read_bytes()
-if not (binary.startswith(b'\x7fELF\x02\x01') and binary[16:18] == b'\x03\x00'
-        and int.from_bytes(binary[18:20], "little") == machine
-        and b'CPA_API_KEY_MANAGER_DATA_DIR' in binary):
-    sys.exit(f'Expected an Api Key Manager library for Linux {arch} with CPA_API_KEY_MANAGER_DATA_DIR support.')
-args = (proc / 'cmdline').read_bytes().decode().split('\0')
+cwd = (proc / 'cwd').resolve(strict=True)
+tmp = Path(__file__).parent
+args = iter((proc / 'cmdline').read_bytes().decode().split('\0')[1:])
 config = 'config.yaml'
-for i, arg in enumerate(args):
+for arg in args:
+    if arg == '--':
+        break
     flag, sep, value = arg.partition('=')
     if flag in ('-config', '--config'):
-        config = value if sep else args[i+1]
+        config = (value if sep else next(args, '')) or config
 config = (cwd / config).resolve(strict=True)
 env = dict(s.split('=', 1) for s in (proc / 'environ').read_bytes().decode().split('\0') if '=' in s)
-data = env.get('CPA_API_KEY_MANAGER_DATA_DIR') or 'plugins/data/api-key-manager'
+override = env.get('CPA_API_KEY_MANAGER_CONFIG')
+if override and (cwd / override).resolve(strict=True) != config:
+    sys.exit('CPA_API_KEY_MANAGER_CONFIG differs from the active CPA configuration. Check the service settings.')
+
+def service_path(value):
+    value = value.strip()
+    if value.startswith('~'):
+        home = env.get('HOME')
+        if not home:
+            sys.exit('The CPA service needs HOME to expand ~ in directory paths.')
+        value = os.path.join(home, value[1:].lstrip('/\\').replace('\\', '/'))
+    return cwd / value
 
 def parse(text):
     try:
@@ -97,27 +103,51 @@ def enable(text, path):
     return result
 
 source = config.read_bytes()
-(tmp / 'original').write_bytes(source)
 text = source.decode()
 cfg, _ = parse(text)
+plugins = cfg.get('plugins', {})
+root = service_path((plugins.get('dir') or '').strip() or 'plugins')
+configured = plugins.get('configs', {}).get('cpa-api-key-manager', {}).get('data-dir')
+automatic = service_path(configured) if configured and configured.strip() else root / 'data' / 'api-key-manager'
+override = env.get('CPA_API_KEY_MANAGER_DATA_DIR')
+data = cwd / override if override else automatic
+
+# Re-evaluate the live process after restart, including externally supplied overrides.
+if sys.argv[2] == 'verify':
+    if str(config) != (tmp / 'config').read_text() or os.path.abspath(data) != sys.argv[3]:
+        sys.exit('The restarted service uses a different configuration or data directory.')
+    sys.exit(0)
+
+lib, arch = Path(sys.argv[2]), sys.argv[3]
+machine = {'amd64': 62, 'arm64': 183}[arch]
+binary = lib.read_bytes()
+if not (binary.startswith(b'\x7fELF\x02\x01') and binary[16:20] == bytes([3, 0, machine, 0])
+        and b'CPA_API_KEY_MANAGER_DATA_DIR' in binary):
+    sys.exit(f'Expected an Api Key Manager library for Linux {arch}.')
+(tmp / 'original').write_bytes(source)
 keys = cfg.get('access', {}).get('api-keys', cfg.get('api-keys'))
 if not isinstance(keys, list) or not any(isinstance(k, str) and k.strip() for k in keys):
     sys.exit('No CPA client keys found.')
 text = enable(text, ['plugins', 'enabled'])
 text = enable(text, ['plugins', 'configs', 'cpa-api-key-manager', 'enabled'])
-plugins = cfg.get('plugins', {}).get('dir') or 'plugins'
 (tmp / 'new').write_text(text)
-for name, path in [('config', config), ('plugins', cwd / plugins), ('data', cwd / data)]:
+for name, path in [('config', config), ('plugins', root), ('automatic', automatic), ('data', data)]:
     if any(ord(c) < 32 for c in str(path)):
         sys.exit('Invalid path.')
     (tmp / name).write_text(os.path.abspath(path))
 PY
+python3 -I "$tmp/inspect_service.py" "$pid" "$lib" "$arch"
 
 config=$(<"$tmp/config")
 dest=$(<"$tmp/plugins")/linux/$arch/cpa-api-key-manager.so
 default=$(<"$tmp/data")
+automatic=$(<"$tmp/automatic")
 echo "Service: $unit, configuration: $config"
 echo "Library: $dest"
+if [[ $default != "$automatic" ]]; then
+    echo "Automatic data directory: $automatic"
+    echo "Service override CPA_API_KEY_MANAGER_DATA_DIR: $default"
+fi
 printf 'Data directory CPA_API_KEY_MANAGER_DATA_DIR [Enter — %s]: ' "$default"
 read -r data
 data=${data:-$default}
@@ -141,13 +171,27 @@ fi
 [[ ! -L $dest && ! -L $drop ]] || fail 'Destination is a symlink'
 if [[ -e $drop ]]; then
     grep -Fxq '# Managed by Api Key Manager' "$drop" || fail "Refusing to overwrite custom file $drop"
+    # Older installers wrote both variables. Preserve any manual additions by stopping here.
+    if ! awk '
+        $0 == "# Managed by Api Key Manager" || $0 == "[Service]" || /^[[:space:]]*$/ { next }
+        /^Environment="CPA_API_KEY_MANAGER_CONFIG=[^"]*"$/ && !seen_config++ { next }
+        /^Environment="CPA_API_KEY_MANAGER_DATA_DIR=[^"]*"$/ && !seen_data++ { next }
+        { exit 1 }
+    ' "$drop"; then
+        fail "Move custom settings to a separate systemd drop-in before updating $drop"
+    fi
 fi
-cat >"$tmp/env" <<EOF
-# Managed by Api Key Manager
-[Service]
-Environment="CPA_API_KEY_MANAGER_CONFIG=${config//%/%%}"
-Environment="CPA_API_KEY_MANAGER_DATA_DIR=${data//%/%%}"
-EOF
+# Keep a previous installer override, but do not copy an external setting into our drop-in.
+managed=false
+if [[ -f $drop ]] && grep -Fq 'Environment="CPA_API_KEY_MANAGER_DATA_DIR=' "$drop"; then
+    managed=true
+fi
+if [[ $data == "$automatic" && $default != "$automatic" && $managed == false ]]; then
+    fail 'Remove the external CPA_API_KEY_MANAGER_DATA_DIR setting before switching to automatic storage.'
+fi
+if [[ $data != "$automatic" && ( $data != "$default" || $managed == true ) ]]; then
+    printf '# Managed by Api Key Manager\n[Service]\nEnvironment="CPA_API_KEY_MANAGER_DATA_DIR=%s"\n' "${data//%/%%}" >"$tmp/env"
+fi
 
 echo 'Api Key Manager will become the exclusive client authentication provider.'
 printf 'Install and restart %s? [y/N] ' "$unit"
@@ -199,15 +243,18 @@ fi
 trap rollback EXIT
 cmp -s "$tmp/new" "$config" || cat "$tmp/new" >"$config"
 [[ $lib -ef $dest ]] || install -m 0644 "$lib" "$dest"
-install -m 0644 "$tmp/env" "$drop"
+if [[ -f $tmp/env ]]; then
+    install -m 0644 "$tmp/env" "$drop"
+elif [[ -e $drop ]]; then
+    rm -- "$drop"
+fi
 systemctl daemon-reload
 systemctl start "$unit"
 hash=$(sha256sum <"$lib")
 for i in {1..30}; do
     pid=$(main_pid)
-    if [[ $pid != 0 ]] && grep -Fq "cliproxy-plugin-cpa-api-key-manager-${hash:0:32}.so" "/proc/$pid/maps" 2>/dev/null &&
-        grep -Fzxq "CPA_API_KEY_MANAGER_DATA_DIR=$data" "/proc/$pid/environ" &&
-        grep -Fzxq "CPA_API_KEY_MANAGER_CONFIG=$config" "/proc/$pid/environ"; then
+    if [[ $pid != 0 ]] && grep -Fq "cliproxy-plugin-cpa-api-key-manager-${hash:0:32}.so" "/proc/$pid/maps" 2>/dev/null; then
+        python3 -I "$tmp/inspect_service.py" "$pid" verify "$data"
         trap 'rm -rf -- "$tmp"' EXIT
         echo "Api Key Manager loaded. State: $data/state.json"
         echo 'Open Api Key Manager and check access with a test key.'
@@ -215,4 +262,4 @@ for i in {1..30}; do
     fi
     sleep 1
 done
-fail 'CPA did not load the expected library or environment variables'
+fail 'CPA did not load the expected library'

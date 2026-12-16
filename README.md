@@ -18,6 +18,18 @@ unzip cpa-api-key-manager_0.5.0_linux_amd64.zip -d cpa-api-key-manager
 cd cpa-api-key-manager
 ```
 
+### Data directory
+
+The store loads the library directly. The plugin and `install.sh` use the following order when choosing a directory at startup.
+
+1. A nonempty `CPA_API_KEY_MANAGER_DATA_DIR` in the CPA process environment.
+2. The optional `plugins.configs.cpa-api-key-manager.data-dir` in the CPA configuration.
+3. `<plugins.dir>/data/api-key-manager`. For example, `plugins.dir: /srv/cpa/plugins` gives `/srv/cpa/plugins/data/api-key-manager`.
+
+The plugin reads the local configuration named by `CPA_API_KEY_MANAGER_CONFIG`, the CPA `-config` or `--config` argument, or finally `config.yaml`. Leave the environment override unset for automatic detection. Both `-config file` and `-config=file` work. The default plugin root is `plugins`. Relative paths start at the CPA working directory. A leading `~` in a YAML path uses the service account's home directory. Restart CPA after changing paths.
+
+Check the active directory in the plugin settings after signing in. The CPA account needs read and write access. Keep the directory private (mode `0700`) and restrict its files to `0600`.
+
 ### Install with systemd
 
 Start with a running CPA service. Install Bash, Python 3 with PyYAML (`python3-yaml` on Debian) and `flock`. Run the following command from the extracted directory.
@@ -28,16 +40,16 @@ sudo bash install.sh
 
 For another unit, run `sudo bash install.sh proxy.service`. Review the detected paths and confirm the restart during a maintenance window. Restarting CPA disconnects active clients.
 
-The installer detects the configuration, architecture and plugin directory. Press Enter to accept the data directory or enter an absolute path. The default is `plugins/data/api-key-manager` relative to the CPA working directory. The installer uses `CPA_API_KEY_MANAGER_DATA_DIR` when set. Keep your existing `state.json` so disabled keys stay disabled.
+Press Enter to accept the displayed directory or type an absolute path. Choosing the automatic path leaves `CPA_API_KEY_MANAGER_DATA_DIR` unset. A custom selection is saved in `90-api-key-manager.conf`. On upgrades, the prompt respects an existing service override.
 
-The script backs up affected files under `/var/backups/api-key-manager.*`, installs the library, enables the plugin and writes a systemd drop-in named `90-api-key-manager.conf`. It checks the library and environment after restart and attempts to restore the previous files if startup or verification fails.
+The installer backs up affected files under `/var/backups/api-key-manager.*`, installs the library and enables the plugin. It checks the library and effective path after restart and attempts to restore the previous files if startup or verification fails.
 
-**Changing directories.** Stop CPA and copy `state.json`, `keeper.json` and `keeper-settings.json`, if present, into the new directory before starting the plugin. Preserve ownership and permissions. The plugin does not migrate files automatically.
+**Switching to automatic storage.** Stop CPA, back up your files and put `state.json`, `keeper.json` and `keeper-settings.json`, if present, in the new directory. Preserve ownership and permissions. A missing `state.json` loses existing access restrictions. Remove the old `CPA_API_KEY_MANAGER_DATA_DIR` assignment from the service drop-in and check for a YAML `data-dir` override. Remove `CPA_API_KEY_MANAGER_CONFIG` if CPA already specifies the same file with `-config`. Run `sudo systemctl daemon-reload` and start CPA with the updated library. Verify a previously disabled test key still gets HTTP 403. The plugin never moves files automatically.
 
 ### Manual installation
 
 1. Stop CPA. Back up the configuration and data. Copy `cpa-api-key-manager.so` into `<plugins.dir>/linux/amd64/` or `<plugins.dir>/linux/arm64/`.
-1. Set `CPA_API_KEY_MANAGER_CONFIG` to the absolute path of the live CPA configuration. It defaults to `config.yaml` in the working directory. Set `CPA_API_KEY_MANAGER_DATA_DIR` to a persistent writable directory. The default is `plugins/data/api-key-manager`.
+1. Verify the [data directory](#data-directory) and the path to the live CPA configuration. Set environment overrides only if needed.
 1. Keep at least one client key in `access.api-keys` or the legacy `api-keys` list. Merge these entries into the existing configuration and restart CPA.
 
     ```yaml
@@ -57,7 +69,8 @@ Use a glibc-based CPA image with native plugins enabled. The example assumes the
 1. From the Compose directory, copy the extracted library into the host's plugin volume. Use your existing volume path if it differs.
 
     ```sh
-    mkdir -p plugins/linux/amd64 plugins/data/api-key-manager
+    mkdir -p plugins/linux/amd64
+    mkdir -p -m 0700 plugins/data/api-key-manager
     cp /path/to/extracted/cpa-api-key-manager.so plugins/linux/amd64/
     ```
 
@@ -66,9 +79,6 @@ Use a glibc-based CPA image with native plugins enabled. The example assumes the
     ```yaml
     services:
       cli-proxy-api:
-        environment:
-          CPA_API_KEY_MANAGER_CONFIG: /CLIProxyAPI/config.yaml
-          CPA_API_KEY_MANAGER_DATA_DIR: /CLIProxyAPI/plugins/data/api-key-manager
         volumes:
         - ./config.yaml:/CLIProxyAPI/config.yaml
         - ./plugins:/CLIProxyAPI/plugins

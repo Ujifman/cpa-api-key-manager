@@ -625,6 +625,8 @@
     #settings .toggle { margin: 0; cursor: pointer; }
     #settings .group { margin-top: 26px; justify-content: flex-end; flex-wrap: wrap; }
     #keeper-restart { margin-top: 16px; color: var(--warning-color); }
+    #storage { margin-top: 18px; }
+    #data-dir { display: block; overflow-wrap: anywhere; white-space: pre-wrap; user-select: all; }
     #login {
       margin: 8vh auto;
       padding: 26px;
@@ -710,6 +712,7 @@
           <label id="clear-option"><input type="checkbox" id="keeper-clear" /> <span data-i18n="clear"></span></label>
         </div>
         <p role="status" id="keeper-restart" hidden data-i18n="restart"></p>
+        <p id="storage" hidden><span data-i18n="dataDir"></span><code id="data-dir"></code></p>
         <div class="group">
           <button type="button" class="outline" id="settings-back" data-i18n="back"></button>
           <button type="submit" class="primary" id="settings-save" data-i18n="save"></button>
@@ -800,6 +803,7 @@
         "open": "Open",
         "remember": "Remember me on this device",
         "settings": "Keeper settings",
+        "dataDir": "Plugin data directory",
         "intro": "Send key labels to CPA Usage Keeper.",
         "sync": "Sync labels",
         "independent": "You can manage keys without Keeper.",
@@ -924,6 +928,7 @@
         "open": "Открыть",
         "remember": "Запомнить на этом устройстве",
         "settings": "Настройки Keeper",
+        "dataDir": "Каталог данных плагина",
         "intro": "Передавайте подписи ключей в CPA Usage Keeper.",
         "sync": "Синхронизировать подписи",
         "independent": "Без Keeper управление ключами работает автономно.",
@@ -1048,6 +1053,7 @@
         "open": "打开",
         "remember": "在此设备上记住我",
         "settings": "Keeper 设置",
+        "dataDir": "插件数据目录",
         "intro": "将密钥标签发送到 CPA Usage Keeper。",
         "sync": "同步标签",
         "independent": "无需 Keeper 也能管理密钥。",
@@ -1172,6 +1178,7 @@
         "open": "開啟",
         "remember": "在這台裝置上記住我",
         "settings": "Keeper 設定",
+        "dataDir": "外掛資料目錄",
         "intro": "將金鑰標籤傳送至 CPA Usage Keeper。",
         "sync": "同步標籤",
         "independent": "無須 Keeper 也能管理金鑰。",
@@ -1296,6 +1303,7 @@
         "open": "Mở",
         "remember": "Ghi nhớ trên thiết bị này",
         "settings": "Cài đặt Keeper",
+        "dataDir": "Thư mục dữ liệu của plugin",
         "intro": "Gửi nhãn khóa đến CPA Usage Keeper.",
         "sync": "Đồng bộ nhãn",
         "independent": "Bạn có thể quản lý khóa mà không cần Keeper.",
@@ -1420,6 +1428,7 @@
         "open": "열기",
         "remember": "이 기기에서 로그인 유지",
         "settings": "Keeper 설정",
+        "dataDir": "플러그인 데이터 디렉터리",
         "intro": "키 라벨을 CPA Usage Keeper로 전송합니다.",
         "sync": "라벨 동기화",
         "independent": "Keeper 없이도 키를 관리할 수 있습니다.",
@@ -1544,6 +1553,7 @@
         "open": "Aç",
         "remember": "Bu cihazda beni hatırla",
         "settings": "Keeper ayarları",
+        "dataDir": "Eklenti veri dizini",
         "intro": "Anahtar etiketlerini CPA Usage Keeper’a gönderin.",
         "sync": "Etiketleri eşitle",
         "independent": "Keeper olmadan da anahtarları yönetebilirsiniz.",
@@ -1806,6 +1816,8 @@
     }
     function fillSettings(data) {
       savedSettings = data
+      $('#data-dir').textContent = data.dataDir || ''
+      $('#storage').hidden = !data.dataDir
       enabled.checked = data.enabled
       address.value = data.url
       password.value = ''
@@ -1816,6 +1828,7 @@
       $('#settings').hidden = true
       $('#refresh').hidden = $('.settings').hidden = false
       password.value = address.value = ''
+      $('#data-dir').textContent = ''
       savedSettings = null
     }
     function backToKeys() {

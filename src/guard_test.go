@@ -11,7 +11,10 @@ import (
 const key = "client-secret-012345"
 
 func TestDataDirectory(t *testing.T) {
-	t.Chdir(t.TempDir())
+	root := t.TempDir()
+	t.Chdir(root)
+	t.Setenv("CPA_API_KEY_MANAGER_CONFIG", "")
+	write(t, "config.yaml", "plugins: {}")
 	t.Cleanup(pluginShutdown)
 	for _, tc := range []struct{ current, want string }{
 		{"", "plugins/data/api-key-manager"},
@@ -22,7 +25,7 @@ func TestDataDirectory(t *testing.T) {
 		if _, err := pluginCall("plugin.register", nil); err != nil {
 			t.Fatal(err)
 		}
-		if got := active.Load().file; got != filepath.Join(tc.want, "state.json") {
+		if got := active.Load().file; got != filepath.Join(root, tc.want, "state.json") {
 			t.Fatalf("unexpected state file %q for %+v", got, tc)
 		}
 	}

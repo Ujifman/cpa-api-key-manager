@@ -32,7 +32,7 @@ The plugin MUST let administrators set, change and clear labels regardless of ke
 
 ### Requirement: State directory
 
-The plugin MUST use `CPA_API_KEY_MANAGER_DATA_DIR` when set and otherwise use `plugins/data/api-key-manager` relative to the CPA working directory.
+The plugin MUST select the first nonempty value from `CPA_API_KEY_MANAGER_DATA_DIR`, the instance setting `data-dir`, and `<plugins.dir>/data/api-key-manager`. The plugin root defaults to `plugins` relative to the CPA working directory. The configuration path comes from `CPA_API_KEY_MANAGER_CONFIG`, the CPA config argument, or `config.yaml`, in that order.
 
 #### Scenario: Explicit path
 - **WHEN** the data directory environment variable is set
@@ -53,7 +53,7 @@ The installer MUST accept the library next to the script, display the data direc
 
 #### Scenario: Suggested directory
 - **WHEN** the service has no configured path
-- **THEN** the installer suggests `plugins/data/api-key-manager`
+- **THEN** the installer suggests the absolute path of `<plugins.dir>/data/api-key-manager`
 
 #### Scenario: Upgrade
 - **WHEN** the service specifies a data path
@@ -61,7 +61,8 @@ The installer MUST accept the library next to the script, display the data direc
 
 #### Scenario: Empty input
 - **WHEN** the operator presses Enter at the directory prompt and confirms installation
-- **THEN** the service receives the displayed path and other plugins keep their settings
+- **THEN** the plugin uses the displayed path and other plugins keep their settings
+- **AND** choosing the automatic path does not set a data directory environment variable
 
 #### Scenario: Startup failure
 - **WHEN** the service fails to start after installation

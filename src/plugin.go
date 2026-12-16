@@ -44,18 +44,17 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 		lifecycle.Lock()
 		defer lifecycle.Unlock()
 		if active.Load() == nil {
-			config := os.Getenv("CPA_API_KEY_MANAGER_CONFIG")
-			if config == "" {
-				config = "config.yaml"
+			config := cpaConfigPath()
+			dir, err := dataDirectory(config, raw)
+			// Keep the exclusive provider registered on failure. A guard
+			// without a policy map denies requests until storage is fixed.
+			g := &guard{}
+			if err == nil && os.MkdirAll(dir, 0700) == nil {
+				g = openGuard(config, filepath.Join(dir, "state.json"))
+				k := startKeeper(g, dir)
+				g.keeper.Store(k)
+				g.subscribed = k != nil && k.client != nil
 			}
-			dir := os.Getenv("CPA_API_KEY_MANAGER_DATA_DIR")
-			if dir == "" {
-				dir = filepath.Join("plugins", "data", "api-key-manager")
-			}
-			g := openGuard(config, filepath.Join(dir, "state.json"))
-			k := startKeeper(g, dir)
-			g.keeper.Store(k)
-			g.subscribed = k != nil && k.client != nil
 			active.Store(g)
 		}
 		caps := map[string]bool{"frontend_auth_provider": true, "frontend_auth_provider_exclusive": true, "frontend_auth_provider_omit_body": true, "management_api": true}
@@ -111,6 +110,9 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 		g := active.Load()
 		if g == nil {
 			return apiError(503, "Plugin stopped"), nil
+		}
+		if g.file == "" {
+			return apiError(503, "Check the CPA configuration and plugin data directory"), nil
 		}
 		switch r.Path {
 		case route, "/v0/management" + route:

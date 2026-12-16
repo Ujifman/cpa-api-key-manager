@@ -43,8 +43,13 @@ func TestKeeperSettings(t *testing.T) {
 		if res.StatusCode != code || !strings.Contains(data, want) || strings.Contains(data, "secret") {
 			t.Fatalf("bad settings response %d", res.StatusCode)
 		}
+		var settings map[string]any
+		if code == 200 && (json.Unmarshal(res.Body, &settings) != nil || settings["dataDir"] != filepath.Dir(f.file)) {
+			t.Fatal("settings response must show the active data directory")
+		}
 	}
 	check("", 200, `"enabled":false`)
+	check(`{"enabled":false,"dataDir":"/other"}`, 400, "error")
 	check(`{"enabled":true,"url":"http://example.org"}`, 400, "error")
 	check(`{"enabled":true,"url":"http://127.0.0.1:1","password":"ui-secret"}`, 200, `"restartRequired":true`)
 	if info, err := os.Stat(g.settingsFile()); err != nil || info.Mode().Perm() != 0600 {
