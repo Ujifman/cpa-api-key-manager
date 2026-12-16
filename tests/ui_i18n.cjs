@@ -92,7 +92,7 @@ const chrome = process.env.CHROME_PATH || (process.platform === 'win32'
   ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'manager-ui-'))
 try {
-  const ui = fs.readFileSync(path.join(__dirname, '..', 'ui.html'), 'utf8')
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui.html'), 'utf8')
   const file = path.join(tmp, 'ui.html')
   const page = ui.replace('<html lang="en">', '<html lang="en" data-keeper>')
     .replace('<script>', `<script>

@@ -2,8 +2,8 @@
 !Dockerfile
 !go.mod
 !go.sum
-!*.go
-!ui.html
+!src/*.go
+!src/ui.html
 !install.sh
 !README.md
 !LICENSE
