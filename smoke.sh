@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 lib=$(realpath dist/key-guard.so)
-export KEY_GUARD_CONFIG=config.yaml KEY_GUARD_DATA_DIR=plugins/data/key-guard
+export KEY_GUARD_CONFIG=config.yaml CPA_KEY_GUARD_DATA="custom data"
 dir=$(mktemp -d)
 cd "$dir"
 mkdir -p plugins/linux/amd64
@@ -38,14 +38,34 @@ check(){
  test "$code" = "$1"
 }
 start
-curl -fsS "$base/v0/resource/plugins/key-guard/ui" | grep -q 'Клиентские ключи'
+curl -fsS "$base/v0/resource/plugins/key-guard/ui" -o ui.html
+grep -q 'Клиентские ключи' ui.html
+grep -q 'Создать ключ' ui.html
+management(){ curl -fsS -H 'Authorization: Bearer test-management' -H 'Content-Type: application/json' "$@"; }
+management "$base/v0/management/plugins" -o plugins.json
+grep -q 'data:image/svg+xml;base64,' plugins.json
 check 401 'X-Api-Key: test-client-one' /v0/management/plugins/key-guard/keys
 check 200 'Authorization: Bearer test-client-one' /v1/models
+keys=$base/v0/management/api-keys
+added=$(printf test-client-three | sha256sum | cut -d' ' -f1)
+for i in 1 2; do
+ management -X PATCH -d '{"old":"test-client-three","new":"test-client-three"}' "$keys"
+done
+check 200 'Authorization: Bearer test-client-three' /v1/models
+management "$keys" | grep -q 'test-client-three'
+api >masked.json
+grep -q "$added" masked.json
+if grep -q 'test-client-three' masked.json; then exit 1; fi
+management -X DELETE "$keys?index=2"
+check 401 'Authorization: Bearer test-client-three' /v1/models
+check 200 'Authorization: Bearer test-client-two' /v1/models
 id=$(printf test-client-one | sha256sum | cut -d' ' -f1)
 api | grep -q "$id"
 update(){ api -X PUT -H 'Content-Type: application/json' --data "{\"id\":\"$id\",$1}"; }
 update '"disabled":true'
 update '"label":"Команда"'
+test -s "$CPA_KEY_GUARD_DATA/state.json"
+test ! -e plugins/data/key-guard/state.json
 check 403 'Authorization: Bearer test-client-one' /v1/models
 check 403 'X-Goog-Api-Key: test-client-one' /v1beta/models
 check 403 'X-Api-Key: test-client-one' /v1/models

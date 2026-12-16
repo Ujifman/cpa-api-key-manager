@@ -1,82 +1,1116 @@
 <!doctype html>
-<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Key Guard</title>
-<style>
-:root{color-scheme:light dark;font:15px/1.5 system-ui;--border:light-dark(#dce2e9,#394355);--accent:light-dark(#155bc3,#94bfff)}
-body{max-width:980px;margin:5vh auto;padding:0 20px}
-h1{font-size:26px;margin:0}p{margin:6px 0 20px}small,code{opacity:.78}
-form,section,header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-section{padding:18px 0;border-top:1px solid var(--border)}
-header{justify-content:space-between}
-input,button{padding:10px 12px;border:1px solid var(--border);border-radius:8px;font:inherit;background:Canvas;color:CanvasText}
-input{flex:1;min-width:140px}button{cursor:pointer;color:var(--accent);font-weight:550}
-button:hover{border-color:currentColor}button:disabled{opacity:.5;cursor:wait}
-.primary{background:#155bc3;color:white}.stop,#error{color:light-dark(#b32935,#ff9595)}
-strong{display:block;color:light-dark(#087455,#78dcb1);font-size:14px}
-[hidden]{display:none}
-</style>
-<header><h1>Клиентские ключи</h1><small>Key Guard</small></header>
-<p>Отключение запрещает новые запросы. Подпись видна администраторам CPA.</p>
-<form id="login"><input type="password" id="secret" placeholder="Ключ управления CPA" aria-label="Ключ управления CPA" autocomplete="off" required><button class="primary">Открыть</button></form>
-<header id="tools" hidden><span id="count"></span><button id="refresh">Обновить</button><button id="logout">Выйти</button></header>
-<p id="error" role="alert"></p><main></main>
-<template><section><div><code></code><strong></strong></div><input maxlength="160" placeholder="Подпись" aria-label="Подпись"><button>Сохранить</button><button></button></section></template>
-<script>
-const $=s=>document.querySelector(s), list=$('main')
-let token=''
-async function api(data){
- const r=await fetch('/v0/management/plugins/key-guard/keys',{
-  method:data?'PUT':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-  body:JSON.stringify(data),redirect:'error',cache:'no-store'
- })
- if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Ошибка CPA '+r.status)
- return r.json()
-}
-async function run(action){
- $('#error').textContent=''
- document.querySelectorAll('button,input').forEach(e=>e.disabled=true)
- try{await action()}catch(e){$('#error').textContent=e.message}
- finally{document.querySelectorAll('button,input').forEach(e=>e.disabled=false)}
-}
-function row(item){
- const el=$('template').content.firstElementChild.cloneNode(true)
- const input=el.querySelector('input'),[save,toggle]=el.querySelectorAll('button')
- const status=el.querySelector('strong')
- el.querySelector('code').textContent=item.mask+' · '+item.id.slice(0,8)
- input.value=item.label
- function render(){
-  status.textContent=item.disabled?'Отключён':'Активен'
-  status.classList.toggle('stop',item.disabled)
-  toggle.textContent=item.disabled?'Включить':'Отключить'
-  toggle.classList.toggle('stop',!item.disabled)
- }
- save.onclick=()=>run(async()=>{
-  item=await api({id:item.id,label:input.value})
-  input.value=item.label
-  render()
-  save.textContent='Сохранено'
- })
- input.oninput=()=>save.textContent='Сохранить'
- toggle.onclick=()=>run(async()=>{
-  item=await api({id:item.id,disabled:!item.disabled})
-  render()
- })
- render()
- return el
-}
-async function load(){
- const items=await api()
- list.replaceChildren(...items.map(row))
- $('#count').textContent='Всего ключей · '+items.length
- $('#login').hidden=true
- $('#tools').hidden=false
-}
-$('#login').onsubmit=e=>{
- e.preventDefault()
- token=$('#secret').value.trim()
- $('#secret').value=''
- run(load)
-}
-$('#refresh').onclick=()=>run(load)
-$('#logout').onclick=()=>location.reload()
-</script></html>
+<html lang="ru">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Key Guard</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f5f7fb;
+      color: #19253b;
+      font:
+        14px/1.5 'Segoe UI',
+        Arial,
+        sans-serif;
+      --line: #e1e6ef;
+      --blue: #285ad8;
+      --gray: #627089;
+    }
+    main,
+    nav {
+      max-width: 1120px;
+      padding: 0 36px;
+      margin: auto;
+    }
+    nav,
+    .flex,
+    header,
+    footer,
+    .group,
+    label,
+    .mark,
+    .pill,
+    .search,
+    button,
+    .tabs {
+      display: flex;
+      align-items: center;
+    }
+    nav,
+    header,
+    footer,
+    .between {
+      justify-content: space-between;
+    }
+    nav {
+      height: 68px;
+    }
+    .bar {
+      background: white;
+      border-bottom: 1px solid var(--line);
+    }
+    .mark {
+      font-size: 18px;
+      font-weight: 700;
+      gap: 10px;
+      letter-spacing: -0.4px;
+    }
+    .mark b {
+      background: var(--blue);
+      color: white;
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+    }
+    .mark small {
+      font-weight: 500;
+      letter-spacing: 0;
+      border-left: 1px solid var(--line);
+      margin-left: 7px;
+      padding-left: 17px;
+      font-size: 13px;
+    }
+    .group {
+      gap: 7px;
+    }
+    header {
+      margin: 40px 0 26px;
+      gap: 15px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 29px;
+      letter-spacing: -0.8px;
+    }
+    h2 {
+      font-size: 21px;
+      letter-spacing: -0.4px;
+    }
+    small,
+    .muted,
+    p {
+      color: var(--gray);
+    }
+    p {
+      margin-top: 5px;
+    }
+    svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex: none;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      border: 1px solid transparent;
+      font-weight: 600;
+      justify-content: center;
+      cursor: pointer;
+      background: transparent;
+      gap: 8px;
+      border-radius: 8px;
+      min-height: 36px;
+      padding: 0 14px;
+      white-space: nowrap;
+    }
+    button:hover {
+      background: #edf2fa;
+      color: var(--blue);
+    }
+    .primary,
+    .primary:hover {
+      color: white;
+      background: var(--blue);
+      min-height: 41px;
+      padding: 0 17px;
+      box-shadow: 0 2px 3px #294bb51c;
+    }
+    .primary:hover {
+      background: #204bc1;
+    }
+    .ico {
+      width: 34px;
+      height: 34px;
+      min-height: 34px;
+      padding: 0;
+      color: #586880;
+    }
+    .danger {
+      color: #c24249;
+    }
+    .danger:hover {
+      color: #b52230;
+      background: #fff0ef;
+    }
+    .start {
+      color: #078356;
+    }
+    .start:hover {
+      background: #e5f7ef;
+      color: #07754e;
+    }
+    .outline {
+      background: white;
+      border-color: #d8dfeb;
+      min-height: 40px;
+    }
+    .card,
+    dialog {
+      background: white;
+      border: 1px solid var(--line);
+      box-shadow: 0 3px 8px #1c315305;
+      border-radius: 15px;
+    }
+    .card {
+      padding: 0 22px;
+    }
+    .toolbar {
+      min-height: 78px;
+      gap: 12px;
+    }
+    .tabs {
+      gap: 4px;
+    }
+    .tabs button {
+      font-size: 13px;
+      color: var(--gray);
+      padding: 0 12px;
+    }
+    .tabs b {
+      font-weight: 500;
+      opacity: 0.8;
+    }
+    .tabs .selected {
+      background: #ebf1ff;
+      color: #2156d6;
+    }
+    .search,
+    input {
+      background: white;
+      border: 1px solid #d6deea;
+      border-radius: 8px;
+      padding: 9px 12px;
+      min-width: 0;
+      width: 100%;
+    }
+    .search {
+      width: 268px;
+      gap: 9px;
+      color: var(--gray);
+    }
+    .search input {
+      padding: 0;
+      border: 0;
+      outline: none;
+      color: #19253b;
+    }
+    input::placeholder {
+      color: #8190a7;
+    }
+    .search:focus-within,
+    input:focus-visible,
+    button:focus-visible {
+      outline: 2px solid #9dbaff;
+      outline-offset: 1px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 30% 34% 18% 18%;
+      align-items: center;
+      min-height: 54px;
+      border-top: 1px solid #edf0f5;
+      padding: 0 14px;
+    }
+    .row:hover {
+      background: #fafbfe;
+    }
+    .heading,
+    .heading:hover {
+      min-height: 40px;
+      background: #f5f7fb;
+      color: var(--gray);
+      font-size: 12px;
+      font-weight: 600;
+      border: 0;
+      border-radius: 7px;
+    }
+    .heading span:last-child {
+      text-align: right;
+      padding-right: 6px;
+    }
+    .row:nth-child(2) {
+      border: 0;
+    }
+    .key {
+      display: grid;
+      gap: 0;
+    }
+    code {
+      font:
+        14px/1.45 Consolas,
+        monospace;
+      letter-spacing: 0.2px;
+    }
+    .key small {
+      font:
+        12px/1.45 Consolas,
+        monospace;
+      color: #79879e;
+    }
+    .label {
+      gap: 2px;
+      min-width: 0;
+      padding-right: 12px;
+      margin-left: -8px;
+    }
+    .label span {
+      overflow-wrap: anywhere;
+      font-weight: 500;
+    }
+    .label .ico {
+      flex: none;
+      color: #72829b;
+      width: 30px;
+    }
+    .label .ico:hover {
+      color: var(--blue);
+    }
+    .label svg {
+      width: 16px;
+    }
+    .label input {
+      padding: 6px 8px;
+    }
+    .actions {
+      justify-content: flex-end;
+      gap: 5px;
+    }
+    .actions .danger {
+      margin-left: 8px;
+      position: relative;
+    }
+    .actions .danger:before {
+      content: '';
+      position: absolute;
+      left: -7px;
+      height: 17px;
+      border-left: 1px solid var(--line);
+    }
+    .pill {
+      font-size: 12px;
+      font-weight: 600;
+      gap: 7px;
+      padding: 4px 10px;
+      width: max-content;
+      background: #e6f7ee;
+      color: #08734f;
+      border-radius: 20px;
+    }
+    .pill:before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #15a372;
+    }
+    .off {
+      color: #606d82;
+      background: #edf0f5;
+    }
+    .off:before {
+      background: #8996aa;
+    }
+    .empty {
+      padding: 52px;
+      text-align: center;
+    }
+    footer {
+      margin: 18px 2px 32px;
+      color: var(--gray);
+      font-size: 13px;
+      gap: 8px;
+    }
+    footer svg {
+      width: 16px;
+    }
+    footer .flex {
+      gap: 7px;
+    }
+    dialog {
+      padding: 25px;
+      border: 0;
+      box-shadow: 0 20px 70px #11213930;
+      width: min(510px, 94vw);
+      color: inherit;
+    }
+    dialog::backdrop {
+      background: #0e1e3d62;
+      backdrop-filter: blur(2px);
+    }
+    label {
+      font-weight: 600;
+      margin: 18px 0 7px;
+      gap: 8px;
+    }
+    label small {
+      font-weight: 400;
+    }
+    .foot {
+      margin-top: 26px;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .red,
+    .red:hover {
+      background: #c23240;
+      color: white;
+    }
+    .meter {
+      display: flex;
+      gap: 5px;
+      margin: 12px 0 4px;
+    }
+    .meter i {
+      height: 4px;
+      flex: 1;
+      background: #e6ebf3;
+      border-radius: 5px;
+    }
+    #value {
+      font:
+        14px/1.6 Consolas,
+        monospace;
+    }
+    .warn {
+      color: #b52230;
+    }
+    .summary {
+      padding: 14px;
+      background: #f5f7fb;
+      border-radius: 9px;
+      margin: 18px 0;
+      overflow-wrap: anywhere;
+    }
+    #tip,
+    #toast {
+      position: fixed;
+      z-index: 10;
+      background: #19253b;
+      color: white;
+      padding: 6px 11px;
+      font-size: 12px;
+      border-radius: 7px;
+      pointer-events: none;
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+    #toast {
+      bottom: 22px;
+      left: 50%;
+      padding: 11px 18px;
+      font-size: 14px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 780px) {
+      main,
+      nav {
+        padding: 0 16px;
+      }
+      .mark small,
+      .heading {
+        display: none;
+      }
+      .card {
+        padding: 0 12px;
+      }
+      .row {
+        grid-template-columns: 1fr auto;
+        padding: 8px 3px;
+        gap: 3px 8px;
+        min-height: 0;
+      }
+      .pill {
+        grid-area: 1/2;
+        justify-self: end;
+      }
+      .label {
+        grid-area: 2/1;
+      }
+      .toolbar,
+      header {
+        flex-wrap: wrap;
+        margin: 20px 0;
+      }
+      .search {
+        width: 100%;
+      }
+      .tabs button {
+        padding: 0 7px;
+      }
+      .actions {
+        gap: 0;
+      }
+      .actions .danger {
+        margin-left: 4px;
+      }
+      .actions .danger:before {
+        display: none;
+      }
+      footer {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+      h1 {
+        font-size: 25px;
+      }
+      nav {
+        height: 60px;
+      }
+      .label:has(input) {
+        grid-column: 1/-1;
+      }
+      .label:has(input) ~ .actions {
+        display: none;
+      }
+      .label input {
+        width: 100%;
+      }
+      .key code {
+        font-size: 13px;
+      }
+      .tabs {
+        gap: 0;
+      }
+    }
+
+    #login {
+      margin: 8vh auto;
+      padding: 26px;
+      max-width: 440px;
+      display: grid;
+      gap: 16px;
+    }
+    #rememberOption {
+      margin: 0;
+      font-weight: 400;
+      cursor: pointer;
+    }
+    #remember {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--blue);
+    }
+    #error:not(:empty),
+    #modalError:not(:empty) {
+      margin-top: 16px;
+      color: #b52230;
+    }
+    #login input[type='password'] {
+      height: 43px;
+    }
+    @media (prefers-color-scheme: dark) {
+      body {
+        color-scheme: dark;
+        background: #141a25;
+        color: #e5eafa;
+        --line: #364258;
+        --gray: #afbdd4;
+        --blue: #3566de;
+      }
+      .bar,
+      .card,
+      dialog,
+      .outline,
+      .search,
+      input {
+        background: #1d2636;
+        border-color: var(--line);
+      }
+      .row {
+        border-color: var(--line);
+      }
+      .heading,
+      .heading:hover,
+      .summary,
+      .row:hover {
+        background: #222e42;
+      }
+      button:hover,
+      .tabs .selected,
+      .label .ico:hover {
+        background: #253d63;
+        color: #aecaff;
+      }
+      .ico,
+      .label .ico,
+      .search input,
+      .key small {
+        color: #c3d0e7;
+      }
+      .pill,
+      .start:hover {
+        background: #183f38;
+        color: #8ce5b9;
+      }
+      .start {
+        color: #8ce5b9;
+      }
+      .off {
+        background: #313e54;
+        color: #c0cde2;
+      }
+      .danger,
+      #error:not(:empty),
+      #modalError:not(:empty) {
+        color: #ff9797;
+      }
+      .danger:hover {
+        background: #512936;
+        color: #ffb5bd;
+      }
+      #tip,
+      #toast {
+        background: #e5ebf5;
+        color: #182236;
+      }
+    }
+  </style>
+  <div class="bar">
+    <nav>
+      <div class="mark">
+        <b id="logo"></b>
+        Key Guard
+        <small>CLIProxyAPI</small>
+      </div>
+      <div class="group" id="nav" hidden></div>
+    </nav>
+  </div>
+  <main>
+    <p id="error" role="alert"></p>
+    <form id="login" class="card">
+      <h2>Клиентские ключи</h2>
+      <input
+        type="password"
+        id="secret"
+        placeholder="Ключ управления CPA"
+        aria-label="Ключ управления CPA"
+        autocomplete="off"
+        required
+      />
+      <button class="primary">Открыть</button>
+      <label id="rememberOption" hidden>
+        <input type="checkbox" id="remember" />
+        Запомнить на этом устройстве
+      </label>
+      <small id="hint" hidden></small>
+    </form>
+    <div id="tools" hidden>
+      <header>
+        <div>
+          <h1>Клиентские ключи</h1>
+          <p>Управляйте доступом к API и подписями ключей.</p>
+        </div>
+        <button class="primary" id="add"></button>
+      </header>
+      <div class="card">
+        <div class="toolbar flex between">
+          <div class="tabs"></div>
+          <div class="search">
+            <input type="search" placeholder="Поиск по подписи или ключу" aria-label="Поиск" />
+          </div>
+        </div>
+        <div class="heading row">
+          <span>Ключ и отпечаток</span>
+          <span>Подпись</span>
+          <span>Статус</span>
+          <span>Действия</span>
+        </div>
+        <div id="rows"></div>
+      </div>
+      <footer>
+        <div class="flex" id="info">Отключение блокирует новые запросы. Ключ можно включить снова.</div>
+      </footer>
+    </div>
+  </main>
+  <dialog aria-labelledby="modalTitle">
+    <div class="flex between">
+      <h2 id="modalTitle"></h2>
+      <button class="ico" aria-label="Закрыть"></button>
+    </div>
+    <div id="confirmDelete">
+      <div class="summary">
+        <b></b>
+        <br />
+        <code></code>
+      </div>
+      <p>
+        Ключ будет удалён из CPA. Клиенты с этим ключом потеряют доступ. Чтобы временно закрыть доступ,
+        отключите ключ.
+      </p>
+    </div>
+    <div id="createFields">
+      <label for="name">
+        Подпись
+        <small>Необязательно</small>
+      </label>
+      <input id="name" maxlength="160" placeholder="Например, Сервис аналитики" />
+      <label for="value">Ключ API</label>
+      <div class="group">
+        <input id="value" autocomplete="off" spellcheck="false" placeholder="Введите ключ" />
+        <button class="outline" id="generate">Сгенерировать</button>
+      </div>
+      <div class="meter">
+        <i></i>
+        <i></i>
+        <i></i>
+        <i></i>
+      </div>
+      <small id="strength"></small>
+    </div>
+    <p role="alert" id="modalError"></p>
+    <div class="group foot">
+      <button class="outline">Отмена</button>
+      <button class="primary"></button>
+    </div>
+  </dialog>
+  <div hidden id="toast" role="status"></div>
+  <div hidden id="tip"></div>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      dialog = $('dialog')
+    const paths = {
+      shield: 'M12 2 3.5 5.5V11q0 7 8.5 11 8.5-4 8.5-11V5.5Z M8 12l3 3 5-6',
+      plus: 'M12 5v14 M5 12h14',
+      copy: 'M10 9h9q2 0 2 2v8q0 2-2 2h-9q-2 0-2-2v-8q0-2 2-2Z M15 6V5q0-2-2-2H5Q3 3 3 5v8q0 2 2 2h.5',
+      pen: 'M4 16 16.8 3.2a2 2 0 0 1 2.8 0l1 1a2 2 0 0 1 0 2.8L7.8 19.8 3 21Z M14.5 5.5l4 4',
+      trash: 'M3 6h18 M9 6V3h6v3 M5 6l1 14q0 1 2 1h8q2 0 2-1l1-14 M10 10v7 M14 10v7',
+      power: 'M12 2v10 M6.5 5.8a9 9 0 1 0 11 0',
+      close: 'M6 6l12 12M6 18 18 6',
+      ok: 'M4 12l5 5L20 6',
+      refresh: 'M20 5v6h-6 M20 11a8.5 8.5 0 1 0-1.6 6',
+      exit: 'M10 3H5Q3 3 3 5v14q0 2 2 2h5 M9 12h12 M16 7l5 5-5 5',
+      search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',
+      info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 11v5 M12 7v.5',
+    }
+    const icon = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + paths[n] + '"/></svg>'
+    const btn = (i, t, c = '') =>
+      '<button type="button" class="ico ' +
+      c +
+      '" aria-label="' +
+      t +
+      '" data-tip="' +
+      t +
+      '">' +
+      icon(i) +
+      '</button>'
+    $('#logo').innerHTML = icon('shield')
+    $('#nav').innerHTML = btn('refresh', 'Обновить список') + btn('exit', 'Выйти')
+    $('#nav').firstElementChild.id = 'refresh'
+    $('#nav').lastElementChild.id = 'logout'
+    $('#add').innerHTML = icon('plus') + 'Создать ключ'
+    $('.search').insertAdjacentHTML('afterbegin', icon('search'))
+    $('#info').insertAdjacentHTML('afterbegin', icon('info'))
+    let items = []
+    let filter = 0,
+      timer
+    function notify(s) {
+      clearTimeout(timer)
+      $('#toast').textContent = s
+      $('#toast').hidden = false
+      timer = setTimeout(() => ($('#toast').hidden = true), 2400)
+    }
+    const tip = $('#tip')
+    function tooltip(e) {
+      const b = e.target.closest('[data-tip]')
+      if (!b || dialog.open) return (tip.hidden = true)
+      tip.textContent = b.dataset.tip
+      tip.hidden = false
+      const r = b.getBoundingClientRect(),
+        m = tip.offsetWidth / 2 + 6
+      tip.style.left = Math.max(m, Math.min(innerWidth - m, r.x + r.width / 2)) + 'px'
+      tip.style.top = (r.y > 42 ? r.y - 36 : r.bottom + 6) + 'px'
+    }
+    for (const ev of ['mouseover', 'focusin']) document.addEventListener(ev, tooltip)
+    for (const ev of ['mouseout', 'focusout', 'click', 'scroll'])
+      document.addEventListener(ev, () => (tip.hidden = true))
+    function render() {
+      const q = $('.search input').value.trim().toLowerCase()
+      $('.tabs').innerHTML = ['Все', 'Активные', 'Отключённые']
+        .map(
+          (t, i) =>
+            '<button class="' +
+            (filter === i ? 'selected' : '') +
+            '">' +
+            t +
+            ' <b>' +
+            items.filter((x) => !i || i === 1 + Number(x.disabled)).length +
+            '</b></button>',
+        )
+        .join('')
+      ;[...$('.tabs').children].forEach(
+        (el, i) =>
+          (el.onclick = () => {
+            filter = i
+            render()
+          }),
+      )
+      $('#rows').replaceChildren()
+      for (const x of items.filter(
+        (x) =>
+          (!filter || filter === 1 + Number(x.disabled)) &&
+          [x.label, x.id, x.mask].some((v) => v.toLowerCase().includes(q)),
+      )) {
+        const el = document.createElement('div')
+        el.className = 'row'
+        el.innerHTML =
+          '<div class="key"><code></code><small></small></div><div class="flex label">' +
+          btn('pen', 'Изменить подпись') +
+          '<span></span></div><div class="pill ' +
+          (x.disabled ? 'off">Отключён' : '">Активен') +
+          '</div><div class="actions flex">' +
+          btn('copy', 'Копировать ключ') +
+          btn('power', x.disabled ? 'Включить ключ' : 'Отключить ключ', x.disabled ? 'start' : '') +
+          btn('trash', 'Удалить ключ', 'danger') +
+          '</div>'
+        el.querySelector('code').textContent = x.mask
+        el.dataset.id = x.id
+        el.querySelector('small').textContent = x.id.slice(0, 8)
+        const label = el.querySelector('.label'),
+          name = label.querySelector('span')
+        name.textContent = x.label || 'Без подписи'
+        if (!x.label) name.className = 'muted'
+        const [edit, copy, toggle, del] = el.querySelectorAll('button')
+        edit.onclick = () => {
+          label.innerHTML =
+            '<input maxlength="160" placeholder="Подпись" aria-label="Подпись">' +
+            btn('ok', 'Сохранить (Enter)', 'start') +
+            btn('close', 'Отменить (Esc)')
+          const input = label.firstChild
+          input.value = x.label
+          input.select()
+          const save = () =>
+            run(async () => {
+              await update(x, { label: input.value.trim() })
+              notify(x.label ? 'Подпись сохранена' : 'Подпись удалена')
+            })
+          label.children[1].onclick = save
+          label.children[2].onclick = render
+          input.onkeydown = (e) => {
+            if (e.key === 'Enter') save()
+            if (e.key === 'Escape') render()
+          }
+        }
+        copy.onclick = () => run(() => copyKey(x))
+        toggle.onclick = () =>
+          run(async () => {
+            await update(x, { disabled: !x.disabled })
+            notify(x.disabled ? 'Ключ отключён' : 'Ключ включён')
+          })
+        del.onclick = () => openModal(x)
+        $('#rows').append(el)
+      }
+      if (!$('#rows').children.length)
+        $('#rows').innerHTML = '<div class="empty muted">Нет подходящих ключей</div>'
+    }
+    function openModal(x) {
+      $('#modalTitle').textContent = x ? 'Удалить ключ?' : 'Создать ключ'
+      $('#confirmDelete').hidden = !x
+      $('#createFields').hidden = !!x
+      $('#modalError').textContent = ''
+      $('.foot .primary').textContent = x ? 'Удалить ключ' : 'Создать ключ'
+      $('.foot .primary').classList.toggle('red', !!x)
+      if (x) {
+        $('.summary b').textContent = x.label || 'Без подписи'
+        $('.summary code').textContent = x.mask + ' · ' + x.id.slice(0, 8)
+      } else {
+        const input = $('#value')
+        $('#generate').onclick = () => {
+          input.value = 'sk-' + hex(crypto.getRandomValues(new Uint8Array(24)))
+          input.oninput()
+        }
+        input.oninput = () => {
+          const value = input.value.trim()
+          const n = Math.min(value.length, new Set(value).size * 3),
+            level = !n ? 0 : n < 10 ? 1 : n < 16 ? 2 : n < 24 ? 3 : 4
+          document
+            .querySelectorAll('.meter i')
+            .forEach(
+              (e, i) =>
+                (e.style.background =
+                  i < level ? ['', '#da4955', '#e3a124', '#34a878', '#159666'][level] : ''),
+            )
+          $('#strength').textContent = [
+            'Введите ключ или сгенерируйте случайный',
+            'Слабый',
+            'Средний',
+            'Хороший',
+            'Надёжный',
+          ][level]
+        }
+        input.oninput()
+      }
+      $('.foot .primary').onclick = () => run(() => (x ? deleteKey(x) : createKey()))
+      dialog.showModal()
+      if (!x) $('#name').focus()
+    }
+    dialog.oncancel = (e) => {
+      if (busy) e.preventDefault()
+    }
+    $('dialog .ico').innerHTML = icon('close')
+    $('dialog .ico').onclick = $('.foot .outline').onclick = () => dialog.close()
+    dialog.onclose = () => {
+      $('#name').value = ''
+      $('#value').value = ''
+    }
+    $('#add').onclick = () => openModal()
+    $('.search input').oninput = render
+    let token = ''
+    let remembered = false
+    function showHint(message) {
+      $('#rememberOption').hidden = true
+      $('#hint').textContent = message
+      $('#hint').hidden = false
+    }
+    // Store the encrypted value and its non-exportable key in one transaction.
+    function credential(mode, record) {
+      return new Promise((resolve, reject) => {
+        const open = indexedDB.open('cpa-key-guard', 1)
+        open.onupgradeneeded = () => open.result.createObjectStore('login')
+        open.onerror = open.onblocked = () => reject(Error('Хранилище браузера недоступно'))
+        open.onsuccess = () => {
+          const db = open.result
+          try {
+            const tx = db.transaction('login', mode === 'get' ? 'readonly' : 'readwrite')
+            const store = tx.objectStore('login')
+            const request = mode === 'put' ? store.put(record, 'management') : store[mode]('management')
+            tx.oncomplete = () => resolve(request.result)
+            tx.onabort = () => reject(tx.error)
+          } catch (e) {
+            reject(e)
+          } finally {
+            db.close()
+          }
+        }
+      })
+    }
+    async function saveLogin() {
+      const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [
+        'encrypt',
+        'decrypt',
+      ])
+      const iv = crypto.getRandomValues(new Uint8Array(12))
+      const ciphertext = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv },
+        key,
+        new TextEncoder().encode(token),
+      )
+      await credential('put', { key, iv, ciphertext })
+      remembered = true
+    }
+    async function logout() {
+      token = ''
+      if (dialog.open) dialog.close()
+      items = []
+      filter = 0
+      $('#rows').replaceChildren()
+      $('.search input').value = ''
+      $('#nav').hidden = true
+      $('#toast').hidden = true
+      $('#tools').hidden = true
+      $('#login').hidden = false
+      $('#remember').checked = false
+      if (remembered) {
+        try {
+          await credential('delete')
+        } catch {
+          throw Error('Не удалось удалить сохранённый вход. Очистите данные сайта в браузере.')
+        }
+        remembered = false
+      }
+    }
+    const guardPath = '/v0/management/plugins/key-guard/keys'
+    const keysPath = '/v0/management/api-keys'
+    async function request(path, method = 'GET', data) {
+      const response = await fetch(path, {
+        method,
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+        redirect: 'error',
+        cache: 'no-store',
+      })
+      if (response.status === 401 || response.status === 403) {
+        await logout()
+        throw Error('CPA отклонил авторизацию. Введите ключ управления заново.')
+      }
+      if (!response.ok) {
+        const details = path === guardPath ? await response.json().catch(() => ({})) : {}
+        throw Error(details.error || 'Ошибка CPA ' + response.status)
+      }
+      return response.json()
+    }
+    let busy = false
+    async function run(action) {
+      if (busy) return
+      busy = true
+      $('#error').textContent = ''
+      if (dialog.open) $('#modalError').textContent = ''
+      document.querySelectorAll('button,input').forEach((e) => (e.disabled = true))
+      try {
+        await action()
+      } catch (e) {
+        const destination = dialog.open ? $('#modalError') : $('#error')
+        destination.textContent = e.message || 'Запрос не выполнен'
+      } finally {
+        busy = false
+        document.querySelectorAll('button,input').forEach((e) => (e.disabled = false))
+      }
+    }
+    async function load() {
+      const rows = await request(guardPath)
+      items = rows
+      $('#login').hidden = true
+      $('#tools').hidden = false
+      $('#nav').hidden = false
+      render()
+    }
+    async function update(item, change) {
+      const next = await request(guardPath, 'PUT', { id: item.id, ...change })
+      Object.assign(item, next)
+      render()
+    }
+    const hex = (bytes) => Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('')
+    async function fingerprint(key) {
+      if (!crypto.subtle) throw Error('Для сверки ключа откройте Key Guard по HTTPS или на localhost.')
+      const bytes = new TextEncoder().encode(key.trim())
+      return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
+    }
+    // Resolve against the live CPA list, never the filtered table or a cached row number.
+    async function resolveKey(item) {
+      if (!crypto.subtle) throw Error('Для сверки ключа откройте Key Guard по HTTPS или на localhost.')
+      const keys = (await request(keysPath))['api-keys'] || []
+      const ids = await Promise.all(keys.map(fingerprint))
+      const index = ids.indexOf(item.id)
+      if (index < 0 || index !== ids.lastIndexOf(item.id)) {
+        throw Error('Ключ отсутствует или повторяется в CPA. Обновите список и проверьте конфигурацию.')
+      }
+      return { index, key: keys[index].trim() }
+    }
+    async function copyKey(item) {
+      if (!navigator.clipboard?.writeText)
+        throw Error('Для копирования откройте Key Guard по HTTPS или на localhost.')
+      const { key } = await resolveKey(item)
+      try {
+        await navigator.clipboard.writeText(key)
+      } catch {
+        throw Error('Разрешите браузеру запись в буфер обмена.')
+      }
+      notify('Ключ скопирован')
+    }
+    async function deleteKey(item) {
+      const { index } = await resolveKey(item)
+      await request(keysPath + '?index=' + index, 'DELETE')
+      dialog.close()
+      await load()
+      if (items.some((row) => row.id === item.id)) throw Error('CPA не подтвердил удаление. Обновите список.')
+      notify('Ключ удалён')
+    }
+    async function createKey() {
+      const key = $('#value').value.trim(),
+        label = $('#name').value.trim()
+      if (!key) throw Error('Введите или сгенерируйте ключ.')
+      if (/[\x00-\x1f\x7f]/.test(key)) throw Error('Уберите управляющие символы из ключа.')
+      const id = await fingerprint(key)
+      const current = await request(guardPath)
+      if (current.some((row) => row.id === id)) throw Error('Такой ключ уже есть в CPA.')
+      // CPA appends an unknown old value. An identical replacement cannot overwrite another key.
+      await request(keysPath, 'PATCH', { old: key, new: key })
+      dialog.close()
+      filter = 0
+      $('.search input').value = ''
+      try {
+        await load()
+      } catch (e) {
+        throw Error('CPA принял ключ, но список не обновился. ' + e.message)
+      }
+      const item = items.find((row) => row.id === id)
+      if (!item) throw Error('Ключ не найден после сохранения. Обновите список и проверьте конфигурацию CPA.')
+      if (label) {
+        try {
+          await update(item, { label })
+        } catch (e) {
+          throw Error('Ключ создан, но подпись не сохранена. ' + e.message)
+        }
+      }
+      $('#rows [data-id="' + id + '"]')?.scrollIntoView({ block: 'nearest' })
+      notify(item.disabled ? 'Ключ добавлен с прежней блокировкой' : 'Ключ создан')
+    }
+    $('#login').onsubmit = (e) => {
+      e.preventDefault()
+      token = $('#secret').value.trim()
+      $('#secret').value = ''
+      run(async () => {
+        await load()
+        if ($('#remember').checked) {
+          try {
+            await saveLogin()
+          } catch {
+            throw Error('Вход выполнен, но браузер не смог сохранить ключ.')
+          }
+        } else if (remembered) {
+          await credential('delete')
+          remembered = false
+        }
+      })
+    }
+    $('#refresh').onclick = () => run(load)
+    $('#logout').onclick = () => run(logout)
+    async function restoreLogin() {
+      if (!window.isSecureContext || !crypto.subtle) {
+        showHint('Для запоминания входа откройте страницу по HTTPS или на localhost.')
+        return
+      }
+      let saved
+      try {
+        saved = await credential('get')
+      } catch {
+        showHint('Браузер не разрешил сохранять вход.')
+        return
+      }
+      $('#rememberOption').hidden = false
+      if (!saved) return
+      remembered = true
+      try {
+        const bytes = await crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv: saved.iv },
+          saved.key,
+          saved.ciphertext,
+        )
+        token = new TextDecoder().decode(bytes)
+      } catch {
+        await logout()
+        throw Error('Не удалось восстановить вход. Введите ключ заново.')
+      }
+      await load()
+    }
+    run(restoreLogin)
+  </script>
+</html>

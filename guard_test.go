@@ -10,6 +10,26 @@ import (
 
 const key = "client-secret-012345"
 
+func TestDataDirectory(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Cleanup(pluginShutdown)
+	for _, tc := range []struct{ current, legacy, want string }{
+		{"", "", "plugins/data/key-guard"},
+		{"", "old", "old"},
+		{"new", "old", "new"},
+	} {
+		t.Setenv("CPA_KEY_GUARD_DATA", tc.current)
+		t.Setenv("KEY_GUARD_DATA_DIR", tc.legacy)
+		pluginShutdown()
+		if _, err := pluginCall("plugin.register", nil); err != nil {
+			t.Fatal(err)
+		}
+		if got := active.Load().file; got != filepath.Join(tc.want, "state.json") {
+			t.Fatalf("unexpected state file %q for %+v", got, tc)
+		}
+	}
+}
+
 func write(t *testing.T, path, data string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
