@@ -26,7 +26,7 @@ drop=/etc/systemd/system/$unit.d/90-api-key-manager.conf
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 
-# Keep keys and YAML content out of the console.
+# Inspect the running service without printing credentials.
 cat >"$tmp/inspect_service.py" <<'PY'
 import os, sys
 from pathlib import Path
@@ -70,15 +70,14 @@ def enable(text, path):
     target = cfg
     for i, name in enumerate(path):
         if not isinstance(target, dict):
-            sys.exit('Expected a mapping in plugins.')
+            sys.exit('Expected a mapping in CPA settings.')
         if name not in target:
             new = True
             for key in reversed(path[i+1:]):
                 new = {key: new}
-            target[name] = new
             if node.flow_style:
                 start, end = node.start_mark.index, node.end_mark.index
-                insert = yaml.safe_dump(target, default_flow_style=True, width=10**6).strip()
+                insert = yaml.safe_dump({**target, name: new}, default_flow_style=True, width=10**6).strip()
             else:
                 col = node.start_mark.column
                 start = end = node.start_mark.index - col
@@ -86,25 +85,34 @@ def enable(text, path):
             break
         matches = [v for k, v in node.value if k.value == name]
         if len(matches) != 1:
-            sys.exit('Check duplicate keys and YAML aliases in plugins.')
+            sys.exit('Check duplicate keys and YAML aliases in CPA settings.')
         node = matches[0]
         if i == len(path)-1:
             if target[name] is True:
                 return text
-            if not isinstance(target[name], bool):
+            if target[name] is not False:
                 sys.exit('The enabled flag must be true or false.')
-            target[name] = True
             start, end, insert = node.start_mark.index, node.end_mark.index, 'true'
+            new = True
             break
         target = target[name]
+    # Copy only the changed branch to detect side effects through aliases.
+    expected = cfg.copy()
+    branch = expected
+    for key in path[:i]:
+        branch[key] = branch[key].copy()
+        branch = branch[key]
+    branch[name] = new
     result = text[:start] + insert + text[end:]
-    if parse(result)[0] != cfg:
+    if parse(result)[0] != expected:
         sys.exit('Unsafe YAML change. Check the configuration manually.')
     return result
 
 source = config.read_bytes()
 text = source.decode()
 cfg, _ = parse(text)
+if not isinstance(cfg, dict):
+    sys.exit('Expected a CPA configuration mapping.')
 plugins = cfg.get('plugins', {})
 root = service_path((plugins.get('dir') or '').strip() or 'plugins')
 configured = plugins.get('configs', {}).get('cpa-api-key-manager', {}).get('data-dir')
@@ -112,10 +120,10 @@ automatic = service_path(configured) if configured and configured.strip() else r
 override = env.get('CPA_API_KEY_MANAGER_DATA_DIR')
 data = cwd / override if override else automatic
 
-# Re-evaluate the live process after restart, including externally supplied overrides.
+# Check the effective directory after installation.
 if sys.argv[2] == 'verify':
     if str(config) != (tmp / 'config').read_text() or os.path.abspath(data) != sys.argv[3]:
-        sys.exit('The restarted service uses a different configuration or data directory.')
+        sys.exit('The service uses a different configuration or data directory.')
     sys.exit(0)
 
 lib, arch = Path(sys.argv[2]), sys.argv[3]
@@ -168,7 +176,9 @@ with open(sys.argv[1]) as f:
     sys.exit(not isinstance(json.load(f), dict))' "$data/state.json" 2>/dev/null ||
         fail "Check the contents of $data/state.json"
 fi
-[[ ! -L $dest && ! -L $drop ]] || fail 'Destination is a symlink'
+for path in "$dest" "$drop"; do
+    [[ ! -L $path && ( ! -e $path || -f $path ) ]] || fail "Expected a regular file: $path"
+done
 if [[ -e $drop ]]; then
     grep -Fxq '# Managed by Api Key Manager' "$drop" || fail "Refusing to overwrite custom file $drop"
     # Older installers wrote both variables. Preserve any manual additions by stopping here.
@@ -193,8 +203,28 @@ if [[ $data != "$automatic" && ( $data != "$default" || $managed == true ) ]]; t
     printf '# Managed by Api Key Manager\n[Service]\nEnvironment="CPA_API_KEY_MANAGER_DATA_DIR=%s"\n' "${data//%/%%}" >"$tmp/env"
 fi
 
+# CPA reloads enabled plugins on a configuration change. Replacing a
+# library at the same path or changing the process environment needs a restart.
+hash=$(sha256sum <"$lib")
+loaded() { grep -Fq "cliproxy-plugin-cpa-api-key-manager-${hash:0:32}.so" "/proc/$1/maps" 2>/dev/null; }
+change_env=false
+if [[ -e $drop || -e $tmp/env ]] && ! cmp -s "$tmp/env" "$drop"; then change_env=true; fi
+change_yaml=false
+cmp -s "$tmp/new" "$config" || change_yaml=true
+if ! $change_env && ! $change_yaml && cmp -s "$lib" "$dest" && loaded "$pid"; then
+    echo "Already installed and loaded. Data directory: $data"
+    exit 0
+fi
+restart=true
+if $change_yaml && ! $change_env && { [[ ! -e $dest ]] || cmp -s "$lib" "$dest"; }; then
+    restart=false
+fi
 echo 'Api Key Manager will become the exclusive client authentication provider.'
-printf 'Install and restart %s? [y/N] ' "$unit"
+if $restart; then
+    printf 'Install and restart %s? [y/N] ' "$unit"
+else
+    printf 'Install and enable in CPA? Allow a restart if reload fails. [y/N] '
+fi
 read -r answer
 [[ $answer =~ ^([Yy]|[Дд]|yes|да)$ ]] || exit 0
 [[ $(main_pid) == "$pid" ]] || fail 'CPA process changed. Run the installer again.'
@@ -206,7 +236,7 @@ cp -a -- "$config" "$backup/config.yaml"
 [[ ! -e $dest ]] || cp -a -- "$dest" "$backup/cpa-api-key-manager.so"
 [[ ! -e $drop ]] || cp -a -- "$drop" "$backup/90-api-key-manager.conf"
 printf '%s\n' "$config" "$dest" "$drop" "$data" >"$backup/paths"
-(umask 022; mkdir -p -- "$(dirname "$dest")" "$(dirname "$drop")")
+(umask 022; mkdir -p -- "$(dirname "$dest")")
 if [[ ! -d $data ]]; then
     (umask 022; mkdir -p -- "$(dirname "$data")")
     mkdir -- "$data"
@@ -222,44 +252,60 @@ rollback() {
     set +e
     echo "Installation interrupted. Restoring files from $backup" >&2
     systemctl stop "$unit"
-    cp -a -- "$backup/config.yaml" "$config"
+    if $change_yaml; then cp -a -- "$backup/config.yaml" "$config"; fi
     for file in "$dest" "$drop"; do
+        if [[ $file == "$drop" ]] && ! $change_env; then continue; fi
         if [[ -f $backup/${file##*/} ]]; then
             cp -a -- "$backup/${file##*/}" "$file"
         else
             rm -f -- "$file"
         fi
     done
-    systemctl daemon-reload && systemctl start "$unit" || echo "Check $unit manually!" >&2
+    if $change_env; then systemctl daemon-reload; fi
+    systemctl start "$unit" || echo "Check $unit manually!" >&2
     rm -rf -- "$tmp"
     exit 1
 }
 trap 'exit 1' INT TERM
-trap 'systemctl start "$unit"; rm -rf -- "$tmp"' EXIT
-systemctl stop "$unit"
-if ! cmp -s "$config" "$tmp/original"; then
-    fail 'CPA changed its configuration during shutdown. Run the installer again.'
+if $restart; then
+    trap 'systemctl start "$unit"; rm -rf -- "$tmp"' EXIT
+    systemctl stop "$unit"
 fi
+cmp -s "$config" "$tmp/original" || fail 'Configuration changed. Run the installer again.'
 trap rollback EXIT
-cmp -s "$tmp/new" "$config" || cat "$tmp/new" >"$config"
-[[ $lib -ef $dest ]] || install -m 0644 "$lib" "$dest"
-if [[ -f $tmp/env ]]; then
-    install -m 0644 "$tmp/env" "$drop"
-elif [[ -e $drop ]]; then
-    rm -- "$drop"
-fi
-systemctl daemon-reload
-systemctl start "$unit"
-hash=$(sha256sum <"$lib")
-for i in {1..30}; do
-    pid=$(main_pid)
-    if [[ $pid != 0 ]] && grep -Fq "cliproxy-plugin-cpa-api-key-manager-${hash:0:32}.so" "/proc/$pid/maps" 2>/dev/null; then
-        python3 -I "$tmp/inspect_service.py" "$pid" verify "$data"
-        trap 'rm -rf -- "$tmp"' EXIT
-        echo "Api Key Manager loaded. State: $data/state.json"
-        echo 'Open Api Key Manager and check access with a test key.'
-        exit 0
+cmp -s "$lib" "$dest" || install -m 0644 "$lib" "$dest"
+# Publish the library before enabling it so CPA can discover it on reload.
+if $change_yaml; then cat "$tmp/new" >"$config"; fi
+if $change_env; then
+    if [[ -f $tmp/env ]]; then
+        install -D -m 0644 "$tmp/env" "$drop"
+    else
+        rm -- "$drop"
     fi
-    sleep 1
-done
-fail 'CPA did not load the expected library'
+    systemctl daemon-reload
+fi
+
+wait_loaded() {
+    local i
+    for ((i=0; i<$1; i++)); do
+        pid=$(main_pid)
+        if [[ $pid != 0 ]] && loaded "$pid"; then return 0; fi
+        sleep 1
+    done
+    return 1
+}
+if ! $restart && wait_loaded 5; then
+    echo 'CPA loaded the plugin without restarting.'
+else
+    if $restart; then
+        systemctl start "$unit"
+    else
+        echo 'CPA did not load the plugin on configuration reload. Restarting.'
+        systemctl restart "$unit"
+    fi
+    wait_loaded 30 || fail 'CPA did not load the expected library'
+fi
+python3 -I "$tmp/inspect_service.py" "$pid" verify "$data"
+trap 'rm -rf -- "$tmp"' EXIT
+echo "Api Key Manager loaded. Data directory: $data"
+echo 'Open Api Key Manager and check access with a test key.'

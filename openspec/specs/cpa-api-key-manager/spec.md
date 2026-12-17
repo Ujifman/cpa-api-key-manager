@@ -51,6 +51,14 @@ Each release MUST provide separate ZIP archives for Linux `amd64` and `arm64`.
 
 The installer MUST accept the library next to the script, display the data directory and request confirmation before restarting the service.
 
+#### Scenario: Live installation
+- **WHEN** the installer copies the library and CPA loads it after activation in YAML without an environment change
+- **THEN** the installer leaves the service running
+
+#### Scenario: Replacing a loaded library
+- **WHEN** the installer replaces a different build at the same path
+- **THEN** it restarts CPA and checks that the new build is loaded
+
 #### Scenario: Suggested directory
 - **WHEN** the service has no configured path
 - **THEN** the installer suggests the absolute path of `<plugins.dir>/data/api-key-manager`

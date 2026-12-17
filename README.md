@@ -38,11 +38,17 @@ Start with a running CPA service. Install Bash, Python 3 with PyYAML (`python3-y
 sudo bash install.sh
 ```
 
-For another unit, run `sudo bash install.sh proxy.service`. Review the detected paths and confirm the restart during a maintenance window. Restarting CPA disconnects active clients.
+For another unit, run `sudo bash install.sh proxy.service`. Review the paths and the restart plan before confirming. A restart disconnects active clients.
 
 Press Enter to accept the displayed directory or type an absolute path. Choosing the automatic path leaves `CPA_API_KEY_MANAGER_DATA_DIR` unset. A custom selection is saved in `90-api-key-manager.conf`. On upgrades, the prompt respects an existing service override.
 
-The installer backs up affected files under `/var/backups/api-key-manager.*`, installs the library and enables the plugin. It checks the library and effective path after restart and attempts to restore the previous files if startup or verification fails.
+The installer backs up affected files under `/var/backups/api-key-manager.*`, copies the library and enables the plugin in YAML. It checks the library hash in the running process and the effective data path. If verification fails, it attempts to restore the previous files.
+
+- **First install.** When enabling the plugin changes the configuration, CPA can load it without restarting. The installer waits up to five seconds before falling back to a restart.
+- **Upgrade.** Replacing a loaded library at the same path requires a restart. So does changing the service environment or adding a missing library when the YAML already enables it.
+- **Repeat install.** If the exact build is loaded and the settings match, the installer exits without restarting.
+
+A standard installation needs no systemd environment overrides. The installer reloads systemd only when it changes its own drop-in.
 
 **Switching to automatic storage.** Stop CPA, back up your files and put `state.json`, `keeper.json` and `keeper-settings.json`, if present, in the new directory. Preserve ownership and permissions. A missing `state.json` loses existing access restrictions. Remove the old `CPA_API_KEY_MANAGER_DATA_DIR` assignment from the service drop-in and check for a YAML `data-dir` override. Remove `CPA_API_KEY_MANAGER_CONFIG` if CPA already specifies the same file with `-config`. Run `sudo systemctl daemon-reload` and start CPA with the updated library. Verify a previously disabled test key still gets HTTP 403. The plugin never moves files automatically.
 
