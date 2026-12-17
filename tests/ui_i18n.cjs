@@ -68,6 +68,15 @@ async function testPage() {
     check(translateServerError('Key not found') === m.missingKey, 'management error')
     check(document.body.scrollWidth <= innerWidth, 'horizontal overflow')
   }
+  const refresh = $('#refresh')
+  refresh.focus()
+  await new Promise(resolve => setTimeout(resolve, 900))
+  check(tip.hidden, 'tooltip appeared too early')
+  refresh.querySelector('svg').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }))
+  await new Promise(resolve => setTimeout(resolve, 200))
+  check(!tip.hidden && tip.textContent === refresh.dataset.tip, 'tooltip missing after one second')
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  check(tip.hidden, 'Escape did not dismiss tooltip')
   $('#rows .label button').click()
   $('#rows .label input').value = 'draft'
   change('vi')
