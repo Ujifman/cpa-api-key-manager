@@ -42,7 +42,7 @@ For another unit, run `sudo bash install.sh proxy.service`. Review the paths and
 
 Press Enter to accept the displayed directory or type an absolute path. Choosing the automatic path leaves `CPA_API_KEY_MANAGER_DATA_DIR` unset. A custom selection is saved in `90-api-key-manager.conf`. On upgrades, the prompt respects an existing service override.
 
-The installer backs up affected files under `/var/backups/api-key-manager.*`, copies the library and enables the plugin in YAML. It checks the library hash in the running process and the effective data path. If verification fails, it attempts to restore the previous files.
+The installer copies the library and enables the plugin in YAML. It checks the library hash in the running process and the effective data path. It creates no backups. During installation it keeps the original files open so it can restore them if verification fails. Once the installer exits, no rollback files remain.
 
 - **First install.** When enabling the plugin changes the configuration, CPA can load it without restarting. The installer waits up to five seconds before falling back to a restart.
 - **Upgrade.** Replacing a loaded library at the same path requires a restart. So does changing the service environment or adding a missing library when the YAML already enables it.
