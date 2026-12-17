@@ -100,14 +100,24 @@ Open **Api Key Manager** in CPA or visit `/v0/resource/plugins/cpa-api-key-manag
 - Generate a key or enter one yourself. Copying and deleting fetch the current list and verify the fingerprint. CPA deletes by index, so avoid concurrent edits by multiple administrators.
 - Remembering login is optional. The browser stores an encrypted management key and a non-exportable Web Crypto key in IndexedDB. Same-origin scripts can still use them. Use only a trusted browser profile and sign out to forget the login.
 
+## How Api Key Manager affects Keeper statistics
+
+Clients keep using the same API keys. Once Api Key Manager handles authentication, CPA attributes new requests to the plugin. Keeper lists that usage separately from the key's earlier usage under CPA's built-in authentication. This happens even with label sync off. Syncing labels changes the display name without merging the two histories.
+
+[CLIProxyAPI PR #9127](https://github.com/router-for-me/CLIProxyAPI/pull/9127) proposes a way for plugins to opt in to native key tracking. If CPA verifies that the keys match, Keeper can count new requests under the original key. The proposal leaves past records unchanged.
+
 ## Optional Keeper integration
+
+**Why the plugin needs Keeper credentials.** Api Key Manager uses the Keeper URL and password only to sync labels in the background. It reads Keeper's key list and recent usage events to match requests, then updates the matching entry's display name (`keyAlias`). Keeper can collect statistics from CPA without these settings, and you can manage keys locally without them.
+
+If Keeper requires sign-in, enter the **Keeper password** here. Never enter a CPA management key or a client API key in this field. If Keeper allows unauthenticated access, leave the password blank.
 
 1. Connect [CPA Usage Keeper](https://github.com/willxup/cpa-usage-keeper) to the same CPA instance and enable `observability.usage.usage-statistics-enabled`. Sync is off by default.
 1. Open Keeper settings in the plugin, enable label sync and enter the server URL as reachable from CPA, without `/api/v1`. Use HTTPS for remote servers. OIDC-only login is unsupported.
 1. Save and restart CPA if prompted to register the usage subscription. Set a label and send a model request. Listing models alone creates no usage event. Check the indicator beside the label or click **Keeper** to retry.
 1. If Keeper has a conflicting manual alias, clear it in Keeper and retry. Local labels allow 160 characters. Keeper accepts up to 128 without control characters.
 
-The plugin matches request execution IDs against the last five hours of Keeper exports. It updates `keyAlias` without sending client keys. Native CPA and plugin usage records remain separate. After a restart a fresh request may be needed. Access controls and local labels keep working during Keeper outages.
+The plugin matches request execution IDs against the last five hours of Keeper exports without sending client keys. After a restart a fresh request may be needed. Access controls and local labels keep working during Keeper outages.
 
 Before the first save, `CPA_API_KEY_MANAGER_KEEPER_URL` and `CPA_API_KEY_MANAGER_KEEPER_PASSWORD_FILE` or `CPA_API_KEY_MANAGER_KEEPER_PASSWORD` supply defaults. The file takes priority. Saved settings override the URL and enable switch. An environment password remains available for the same URL until replaced or cleared. Re-enter the password after changing the URL. Disabling sync retains settings. Clear the password explicitly to remove it.
 
